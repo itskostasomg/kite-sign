@@ -56,3 +56,19 @@ Open `index.html` in a browser. No build step and no server needed. Headphones h
 | `js/play.js` | Dialog, save progress, the in-level scene |
 | `js/scenes.js` | Warning, boot, title, file select, death and ending scenes |
 | `js/main.js` | Boot and fixed-step game loop |
+
+---
+
+# Type Anything City
+
+`type-anything-city/index.html` is a separate game in this repo: a 3D city sandbox where whatever you type happens. It's one self-contained HTML file. Three.js loads from a CDN and everything else is generated in code.
+
+Type something like "10 dragons", "a flood but the water is lava" or "everyone becomes a penguin". Claude turns it into JSON events (spawned creatures with bodies built from parts, world changes, citizen moods, building effects) and the engine plays them out. The engine clamps every value Claude returns and skips anything it doesn't recognise, so an odd reply can't break the game.
+
+- **Claude mode:** paste an Anthropic API key when the game starts. The key stays in the tab's memory only and is never saved. Requests go straight from the browser to `api.anthropic.com`. You can pick Opus 5.5, Sonnet 5.5 or Haiku 5.5, and how hard it thinks.
+- **Offline mode:** a small built-in keyword brain. It also takes over if a request fails, so a prompt always does something.
+- **Controls:** WASD + mouse drag, Space/Shift for up/down, Ctrl to go faster. Click anything to follow it, Esc to fly free again. On phones: joystick, drag to look, ▲▼ buttons.
+- **Limits:** 300 entities and 2,000 particles, oldest removed first. Every spawn is drawn with instanced meshes, and resolution adapts to keep phones smooth.
+- **Undo last** reverts the last prompt: its creatures, world effects, citizen changes and the buildings it wrecked. **Reset City** builds a fresh city.
+
+Open `type-anything-city/index.html` in a browser. It needs internet access for the Three.js CDN, and for Claude if you use it.
