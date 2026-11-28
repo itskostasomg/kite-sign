@@ -169,15 +169,16 @@ body.touch #updown { display: flex; flex-direction: column; gap: 10px; position:
   <div class="card">
     <h1>Type Anything City</h1>
     <p>Type anything and it happens in the city. Claude is the city's brain: it turns your words into creatures, weather and chaos.</p>
-    <label for="keyInput">Anthropic API key</label>
-    <input id="keyInput" type="password" placeholder="sk-ant-..." spellcheck="false" autocomplete="off">
+    <label for="provSel">Key from</label>
+    <select id="provSel">
+      <option value="anthropic">Anthropic (sk-ant-…)</option>
+      <option value="openrouter">OpenRouter (sk-or-…)</option>
+    </select>
+    <label for="keyInput">API key</label>
+    <input id="keyInput" type="password" placeholder="sk-ant-... or sk-or-..." spellcheck="false" autocomplete="off">
     <div class="row">
       <div><label for="modelSel">Model</label>
-        <select id="modelSel">
-          <option value="claude-opus-5-5">Claude Opus 5.5</option>
-          <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
-          <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
-        </select></div>
+        <select id="modelSel"></select></div>
       <div><label for="effortSel">Thinking</label>
         <select id="effortSel">
           <option value="low">Fast</option>
@@ -185,7 +186,7 @@ body.touch #updown { display: flex; flex-direction: column; gap: 10px; position:
           <option value="high">Deep (slow)</option>
         </select></div>
     </div>
-    <p class="small">The key stays in this tab's memory only. It is never saved, and it is sent only to api.anthropic.com, straight from your browser. Reloading the page forgets it.</p>
+    <p class="small">The key stays in this tab's memory only. It is never saved, and it is sent only to the provider you picked (api.anthropic.com or openrouter.ai), straight from your browser. Reloading the page forgets it.</p>
     <div class="err" id="keyErr"></div>
     <div class="actions">
       <button class="btn" id="offlineBtn">Play offline</button>
@@ -2817,7 +2818,11 @@ RULES
 EXAMPLE input: "3 tiny pizza robots"
 {"events":[{"action":"spawn","count":3,"name":"Pizza Bot","scale":0.6,"movement":"walk","behaviors":["befriend","dance","wander"],"attack":{"type":"projectile","color":"#e74c3c","power":10,"range":20,"cooldown":2},"health":120,"personality":"silly","aura":"sparkle","deathEffect":"confetti","speechLines":["Extra cheese!","Beep-boop, slice for you!","I am 90% pepperoni."],"location":"near_camera","body":[{"shape":"box","color":"#f4c542","size":[1.4,1.6,1],"offset":[0,1.9,0],"material":"matte"},{"shape":"sphere","color":"#d8402f","size":[0.35,0.35,0.12],"offset":[-0.35,2.2,0.5],"material":"shiny"},{"shape":"sphere","color":"#d8402f","size":[0.3,0.3,0.12],"offset":[0.3,1.6,0.5],"material":"shiny"},{"shape":"box","color":"#b0b8c0","size":[1,0.8,0.8],"offset":[0,3.1,0],"material":"metal"},{"shape":"sphere","color":"#7cf7ff","size":[0.22,0.22,0.1],"offset":[-0.22,3.15,0.42],"material":"neon"},{"shape":"sphere","color":"#7cf7ff","size":[0.22,0.22,0.1],"offset":[0.22,3.15,0.42],"material":"neon"},{"shape":"cylinder","color":"#808890","size":[0.05,0.5,0.05],"offset":[0,3.75,0],"material":"metal"},{"shape":"sphere","color":"#ff3b30","size":[0.18,0.18,0.18],"offset":[0,4.05,0],"material":"neon","animate":"pulse"},{"shape":"box","color":"#808890","size":[0.3,1,0.3],"offset":[-0.4,0.55,0],"material":"metal"},{"shape":"box","color":"#808890","size":[0.3,1,0.3],"offset":[0.4,0.55,0],"material":"metal"},{"shape":"capsule","color":"#b0b8c0","size":[0.28,0.9,0.28],"offset":[-0.9,2,0],"rotation":[0,0,20],"material":"metal"},{"shape":"capsule","color":"#b0b8c0","size":[0.28,0.9,0.28],"offset":[0.9,2,0],"rotation":[0,0,-20],"material":"metal"}]}],"narration":"Three tiny Pizza Bots roll out of the oven and immediately start a dance-off."}`;
 
-let apiKey = null, model = 'claude-opus-5-5', effort = 'low', offline = false;
+let apiKey = null, model = 'claude-opus-5-5', effort = 'low', offline = false, provider = 'anthropic';
+const MODELS = {
+  anthropic: [['claude-opus-5-5', 'Claude Opus 5.5'], ['claude-sonnet-5-5', 'Claude Sonnet 5.5'], ['claude-haiku-5-5', 'Claude Haiku 5.5']],
+  openrouter: [['anthropic/claude-opus-5.5', 'Claude Opus 5.5'], ['anthropic/claude-sonnet-5.5', 'Claude Sonnet 5.5'], ['anthropic/claude-haiku-5.5', 'Claude Haiku 5.5 (cheapest)'], ['google/gemma-4-31b-it:free', 'Gemma 4 31B (free, weaker)']]
+};
 const history = [];
 function cityContext() {
   const counts = {};
@@ -2851,7 +2856,32 @@ function extractJSON(text) {
   }
   return null;
 }
+async function askOpenRouter(prompt) {
+  const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 120000);
+  const body = { model, max_tokens: 16000, messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: `${cityContext()}\n\nPLAYER TYPED: ${JSON.stringify(prompt)}\n\nReply with the JSON object only.` }], reasoning: { effort } };
+  const headers = { 'content-type': 'application/json', 'authorization': 'Bearer ' + apiKey, 'X-Title': 'Type Anything City' };
+  let res;
+  try {
+    res = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', headers, body: JSON.stringify(body), signal: ctrl.signal });
+    if (res.status === 400) { delete body.reasoning; res = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', headers, body: JSON.stringify(body), signal: ctrl.signal }); }
+  } finally { clearTimeout(to); }
+  let data = null; try { data = await res.json(); } catch (e) { }
+  if (!res.ok || data?.error) {
+    const st = res.ok ? (data.error.code || 500) : res.status;
+    const msg = st === 402 ? 'your OpenRouter account is out of credits' : (data?.error?.message || `HTTP ${st}`);
+    const err = new Error(msg); err.status = st; throw err;
+  }
+  const choice = data.choices && data.choices[0];
+  if (choice && choice.finish_reason === 'content_filter') { const err = new Error('the model declined that one'); err.refusal = true; throw err; }
+  let text = choice?.message?.content;
+  if (Array.isArray(text)) text = text.map(c => c.text || '').join('');
+  text = String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '');
+  const plan = extractJSON(text);
+  if (!plan) throw new Error('reply was not valid JSON');
+  return plan;
+}
 async function askClaude(prompt) {
+  if (provider === 'openrouter') return askOpenRouter(prompt);
   const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 120000);
   const body = { model, max_tokens: 16000, system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }], messages: [{ role: 'user', content: `${cityContext()}\n\nPLAYER TYPED: ${JSON.stringify(prompt)}\n\nReply with the JSON object only.` }], output_config: { effort } };
   const headers = { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' };
@@ -3366,7 +3396,7 @@ async function submitPrompt(text) {
   } catch (err) {
     console.warn(err);
     if (err.status === 401 || err.status === 403) { apiKey = null; $('keyErr').textContent = 'That key was rejected. Check it and try again, or play offline.'; showModal('keyModal'); }
-    narrate(err.refusal ? 'Claude passed on that one, so the built-in brain improvised.' : `Claude couldn't answer (${err.name === 'AbortError' ? 'timed out' : err.message}). The built-in brain improvised.`, 'bad');
+    narrate(err.refusal ? 'The model passed on that one, so the built-in brain improvised.' : `The AI couldn't answer (${err.name === 'AbortError' ? 'timed out' : err.message}). The built-in brain improvised.`, 'bad');
     plan = localBrain(text);
   }
   stopLoader(L); setBusy(-1);
@@ -3383,17 +3413,31 @@ function renderSuggestions() {
 function showModal(id) { $(id).classList.add('on'); if (id === 'keyModal') setTimeout(() => $('keyInput').focus(), 50); }
 function hideModal(id) { $(id).classList.remove('on'); }
 function offlineOrKeySet() { return offline || !!apiKey; }
+function fillModels(prov, keep) {
+  const sel = $('modelSel'); sel.innerHTML = '';
+  for (const [id, label] of MODELS[prov]) { const o = document.createElement('option'); o.value = id; o.textContent = label; sel.appendChild(o); }
+  if (keep && MODELS[prov].some(m => m[0] === keep)) sel.value = keep;
+}
+fillModels('anthropic');
+$('provSel').onchange = () => fillModels($('provSel').value);
+$('keyInput').addEventListener('input', () => {
+  const k = $('keyInput').value.trim(), want = k.startsWith('sk-or-') ? 'openrouter' : k.startsWith('sk-ant-') ? 'anthropic' : null;
+  if (want && $('provSel').value !== want) { $('provSel').value = want; fillModels(want); }
+});
 $('keySave').onclick = () => {
   const k = $('keyInput').value.trim();
   if (!k) { $('keyErr').textContent = 'Paste a key first, or choose Play offline.'; return; }
+  provider = $('provSel').value;
+  if (k.startsWith('sk-or-')) provider = 'openrouter'; else if (k.startsWith('sk-ant-')) provider = 'anthropic';
+  if (!MODELS[provider].some(m => m[0] === $('modelSel').value)) fillModels(provider);
   apiKey = k; offline = false; model = $('modelSel').value; effort = $('effortSel').value;
   $('keyInput').value = ''; $('keyErr').textContent = '';
-  hideModal('keyModal'); narrate(`Claude is now the city's brain (${$('modelSel').selectedOptions[0].textContent}).`, 'sys');
+  hideModal('keyModal'); narrate(`${$('modelSel').selectedOptions[0].textContent} is now the city's brain${provider === 'openrouter' ? ' (via OpenRouter)' : ''}.`, 'sys');
   if (pendingPrompt) { const p = pendingPrompt; pendingPrompt = null; submitPrompt(p); }
 };
 $('keyInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('keySave').click(); });
 $('offlineBtn').onclick = () => { offline = true; apiKey = null; hideModal('keyModal'); narrate('Offline mode: the built-in brain is in charge. Tap 🔑 any time to switch to Claude.', 'sys'); if (pendingPrompt) { const p = pendingPrompt; pendingPrompt = null; submitPrompt(p); } };
-$('keyBtn').onclick = () => { $('keyErr').textContent = apiKey ? 'A key is set for this tab. Paste a new one to replace it.' : ''; $('modelSel').value = model; $('effortSel').value = effort; showModal('keyModal'); };
+$('keyBtn').onclick = () => { $('keyErr').textContent = apiKey ? 'A key is set for this tab. Paste a new one to replace it.' : ''; $('provSel').value = provider; fillModels(provider, model); $('effortSel').value = effort; showModal('keyModal'); };
 $('helpBtn').onclick = () => showModal('helpModal');
 $('helpClose').onclick = () => hideModal('helpModal');
 $('undoBtn').onclick = () => undoLast();

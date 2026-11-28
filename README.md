@@ -65,7 +65,7 @@ Open `index.html` in a browser. No build step and no server needed. Headphones h
 
 Type something like "10 dragons", "a flood but the water is lava" or "everyone becomes a penguin". Claude turns it into JSON events (spawned creatures with bodies built from parts, world changes, citizen moods, building effects) and the engine plays them out. The engine clamps every value Claude returns and skips anything it doesn't recognise, so an odd reply can't break the game.
 
-- **Claude mode:** paste an Anthropic API key when the game starts. The key stays in the tab's memory only and is never saved. Requests go straight from the browser to `api.anthropic.com`. You can pick Opus 5.5, Sonnet 5.5 or Haiku 5.5, and how hard it thinks.
+- **Claude mode:** paste an Anthropic key (`sk-ant-…`) or an OpenRouter key (`sk-or-…`) when the game starts. The game detects which one it is. The key stays in the tab's memory only and is never saved, and requests go straight from the browser to that provider. You can pick Opus 5.5, Sonnet 5.5 or Haiku 5.5, and how hard it thinks. With OpenRouter there's also a free (weaker) Gemma model.
 - **Offline mode:** a small built-in keyword brain. It also takes over if a request fails, so a prompt always does something.
 - **Controls:** WASD + mouse drag, Space/Shift for up/down, Ctrl to go faster. Click anything to follow it, Esc to fly free again. On phones: joystick, drag to look, ▲▼ buttons.
 - **Limits:** 300 entities and 2,000 particles, oldest removed first. Every spawn is drawn with instanced meshes, and resolution adapts to keep phones smooth.
