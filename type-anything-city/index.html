@@ -2821,7 +2821,7 @@ EXAMPLE input: "3 tiny pizza robots"
 let apiKey = null, model = 'claude-opus-5-5', effort = 'low', offline = false, provider = 'anthropic';
 const MODELS = {
   anthropic: [['claude-opus-5-5', 'Claude Opus 5.5'], ['claude-sonnet-5-5', 'Claude Sonnet 5.5'], ['claude-haiku-5-5', 'Claude Haiku 5.5']],
-  openrouter: [['anthropic/claude-opus-5.5', 'Claude Opus 5.5'], ['anthropic/claude-sonnet-5.5', 'Claude Sonnet 5.5'], ['anthropic/claude-haiku-5.5', 'Claude Haiku 5.5 (cheapest)'], ['google/gemma-4-31b-it:free', 'Gemma 4 31B (free, weaker)']]
+  openrouter: [['anthropic/claude-opus-5.5', 'Claude Opus 5.5'], ['anthropic/claude-sonnet-5.5', 'Claude Sonnet 5.5'], ['anthropic/claude-haiku-5.5', 'Claude Haiku 5.5 (cheapest)'], ['google/gemma-4-31b-it:free', 'Free models (weaker, can be busy)']]
 };
 const history = [];
 function cityContext() {
@@ -2876,26 +2876,41 @@ async function postJSON(url, headers, bodyObj, ms = 120000) {
   catch (e) { if (e.name === 'AbortError' || /network|load failed|failed to fetch/i.test(e.message)) throw e; console.warn('fetch failed, retrying with XHR:', e); req = xhrPost(url, hdrs, body); }
   return Promise.race([req, timeout]);
 }
+const FREE_MODELS = ['google/gemma-4-31b-it:free', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-26b-a4b-it:free'];
+const OR_ERRORS = { rate_limit_exceeded: 'rate limited, the free models allow about 20 requests a minute and 50 a day', provider_overloaded: 'the model is overloaded right now', provider_unavailable: 'the model is offline right now', timeout: 'the model took too long', max_tokens_exceeded: 'the reply got too long', payment_required: 'your OpenRouter account is out of credits', permission_denied: 'OpenRouter refused that request', not_found: 'that model is not available right now' };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function askOpenRouter(prompt) {
-  const body = { model, max_tokens: 16000, messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: `${cityContext()}\n\nPLAYER TYPED: ${JSON.stringify(prompt)}\n\nReply with the JSON object only.` }], reasoning: { effort } };
+  const free = model.endsWith(':free');
+  const body = { model, max_tokens: free ? 12000 : 16000, messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: `${cityContext()}\n\nPLAYER TYPED: ${JSON.stringify(prompt)}\n\nReply with the JSON object only.` }] };
+  if (free) body.models = FREE_MODELS.filter(m => m !== model).slice(0, 3);   // OpenRouter tries these, in order, if the first fails (all free, so still $0)
+  else body.reasoning = { effort };
   const headers = { 'content-type': 'application/json', 'authorization': 'Bearer ' + apiKey, 'X-Title': 'Type Anything City' };
-  let res;
-  res = await postJSON('https://openrouter.ai/api/v1/chat/completions', headers, body);
-  if (res.status === 400) { delete body.reasoning; res = await postJSON('https://openrouter.ai/api/v1/chat/completions', headers, body); }
-  let data = null; try { data = await res.json(); } catch (e) { }
-  if (!res.ok || data?.error) {
-    const st = res.ok ? (data.error.code || 500) : res.status;
-    const msg = st === 402 ? 'your OpenRouter account is out of credits' : (data?.error?.message || `HTTP ${st}`);
-    const err = new Error(msg); err.status = st; throw err;
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) { await sleep(1800); delete body.reasoning; }
+    const res = await postJSON('https://openrouter.ai/api/v1/chat/completions', headers, body);
+    let data = null; try { data = await res.json(); } catch (e) { }
+    const e = data?.error ?? data?.choices?.[0]?.error;
+    if (!res.ok || e || !data) {
+      const st = (!res.ok ? res.status : (e && e.code)) || 500;
+      const type = e?.metadata?.error_type;
+      const detail = OR_ERRORS[type] || (st === 401 ? 'the key was rejected' : st === 402 ? 'your OpenRouter account is out of credits' : st === 429 ? OR_ERRORS.rate_limit_exceeded : (e?.message || `HTTP ${st}`) + (e?.metadata?.provider_name ? ` from ${e.metadata.provider_name}` : ''));
+      lastErr = new Error(detail); lastErr.status = st;
+      if ([401, 402, 403].includes(st)) throw lastErr;
+      if (st === 400 && !body.reasoning) throw lastErr;
+      continue;   // temporary problem: try once more
+    }
+    const choice = data.choices && data.choices[0];
+    if (choice && choice.finish_reason === 'content_filter') { const err = new Error('the model declined that one'); err.refusal = true; throw err; }
+    let text = choice?.message?.content;
+    if (Array.isArray(text)) text = text.map(c => c.text || '').join('');
+    text = String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '');
+    const plan = extractJSON(text);
+    if (!plan) { lastErr = new Error(choice?.finish_reason === 'length' ? 'the reply got cut off' : 'the reply was not valid JSON'); continue; }
+    if (free && data.model && data.model !== model) narrate(`(Answered by ${data.model.replace(/:free$/, '').split('/').pop()}, because the first free model was busy.)`, 'sys');
+    return plan;
   }
-  const choice = data.choices && data.choices[0];
-  if (choice && choice.finish_reason === 'content_filter') { const err = new Error('the model declined that one'); err.refusal = true; throw err; }
-  let text = choice?.message?.content;
-  if (Array.isArray(text)) text = text.map(c => c.text || '').join('');
-  text = String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '');
-  const plan = extractJSON(text);
-  if (!plan) throw new Error('reply was not valid JSON');
-  return plan;
+  throw lastErr || new Error('no answer');
 }
 async function askClaude(prompt) {
   if (provider === 'openrouter') return askOpenRouter(prompt);
