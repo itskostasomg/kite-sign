@@ -61,6 +61,8 @@ final class Library: ObservableObject {
     @Published private(set) var apps: [WebApp] = []
     /// Shown as an alert by the launcher, then cleared.
     @Published var message: String?
+    /// Short confirmation shown at the bottom of the launcher for a moment.
+    @Published private(set) var toast: String?
 
     let root: URL
     private let fm = FileManager.default
@@ -235,10 +237,33 @@ final class Library: ObservableObject {
 
     /// Imports and puts any problem in `message` for the launcher to show.
     func importAndReport(_ url: URL) {
-        do {
-            try importItem(at: url)
-        } catch {
-            message = error.localizedDescription
+        importAll([url])
+    }
+
+    /// Imports each item, then says what happened: a toast on success, an alert listing failures.
+    func importAll(_ urls: [URL]) {
+        var added: [String] = []
+        var failures: [String] = []
+        for url in urls {
+            do {
+                if let app = try importItem(at: url) { added.append(app.name) }
+            } catch {
+                failures.append(error.localizedDescription)
+            }
+        }
+        if !failures.isEmpty {
+            message = failures.joined(separator: "\n\n")
+        } else if added.count == 1 {
+            showToast("Added \(added[0])")
+        } else if !added.isEmpty {
+            showToast("Added \(added.count) apps")
+        }
+    }
+
+    func showToast(_ text: String) {
+        toast = text
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { [weak self] in
+            if self?.toast == text { self?.toast = nil }
         }
     }
 
@@ -249,7 +274,9 @@ final class Library: ObservableObject {
         defer {
             if scoped { url.stopAccessingSecurityScopedResource() }
             // Files handed over through the share sheet may land in Documents/Inbox.
-            if url.path.contains("/Documents/Inbox/") { try? fm.removeItem(at: url) }
+            if url.path.contains("/Documents/Inbox/") || url.path.contains("-Inbox/") {
+                try? fm.removeItem(at: url)
+            }
         }
 
         let ext = url.pathExtension.lowercased()

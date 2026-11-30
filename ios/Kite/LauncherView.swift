@@ -3,8 +3,10 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-final class LauncherController: UIHostingController<LauncherView> {
+final class LauncherController: UIHostingController<LauncherView>, UIDocumentPickerDelegate,
+                                PHPickerViewControllerDelegate {
     static weak var current: LauncherController?
+    private var iconTarget: WebApp?
 
     init() {
         super.init(rootView: LauncherView(library: Library.shared))
@@ -32,6 +34,67 @@ final class LauncherController: UIHostingController<LauncherView> {
         }
     }
 
+    // MARK: Pickers
+    //
+    // These are plain UIKit pickers on purpose. SwiftUI's .fileImporter sharing a view with
+    // other presentation modifiers can show the picker but never call back, so "Open" did nothing.
+
+    func pickFiles(folders: Bool) {
+        let picker: UIDocumentPickerViewController
+        if folders {
+            picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+            picker.allowsMultipleSelection = false
+        } else {
+            var types: [UTType] = [.html, .zip]
+            if let pkzip = UTType("com.pkware.zip-archive") { types.append(pkzip) }
+            // asCopy hands us a private copy, so iCloud files and permissions just work.
+            picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+            picker.allowsMultipleSelection = true
+        }
+        picker.delegate = self
+        presentWhenFree(picker)
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        // Let the picker finish closing first, so any message about the import can show.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            Library.shared.importAll(urls)
+        }
+    }
+
+    func pickIcon(for app: WebApp) {
+        iconTarget = app
+        var config = PHPickerConfiguration()
+        config.filter = .images
+        config.selectionLimit = 1
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = self
+        presentWhenFree(picker)
+    }
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let target = iconTarget, let provider = results.first?.itemProvider else { return }
+        provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in
+            guard let data else { return }
+            DispatchQueue.main.async {
+                Library.shared.setIcon(data, for: target)
+            }
+        }
+    }
+
+    /// Menus and context menus are still animating away when their buttons fire.
+    private func presentWhenFree(_ controller: UIViewController) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self else { return }
+            if let presented = self.presentedViewController {
+                presented.dismiss(animated: false) { self.present(controller, animated: true) }
+            } else {
+                self.present(controller, animated: true)
+            }
+        }
+    }
+
     func launch(id: String) {
         Library.shared.reload()
         if let app = Library.shared.app(withID: id) {
@@ -45,9 +108,6 @@ final class LauncherController: UIHostingController<LauncherView> {
 struct LauncherView: View {
     @ObservedObject var library: Library
 
-    @State private var showImporter = false
-    @State private var importTypes: [UTType] = [.html, .zip]
-
     @State private var showAddSite = false
     @State private var siteName = ""
     @State private var siteAddress = ""
@@ -59,9 +119,6 @@ struct LauncherView: View {
     @State private var deleteTarget: WebApp?
     @State private var showDelete = false
 
-    @State private var iconTarget: WebApp?
-    @State private var showPhotos = false
-    @State private var photoItem: PhotosPickerItem?
 
     private let columns = [GridItem(.adaptive(minimum: 84, maximum: 112), spacing: 16, alignment: .top)]
 
@@ -95,16 +152,20 @@ struct LauncherView: View {
                 ToolbarItem(placement: .primaryAction) { addMenu }
             }
         }
-        .preferredColorScheme(.dark)
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: importTypes,
-                      allowsMultipleSelection: true) { result in
-            switch result {
-            case .success(let urls):
-                for url in urls { library.importAndReport(url) }
-            case .failure(let error):
-                library.message = error.localizedDescription
+        .overlay(alignment: .bottom) {
+            if let toast = library.toast {
+                Text(toast)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .background(Capsule().fill(Color(white: 0.16)))
+                    .padding(.bottom, 28)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
+        .animation(.easeOut(duration: 0.25), value: library.toast)
+        .preferredColorScheme(.dark)
         .alert("Add Website", isPresented: $showAddSite) {
             TextField("Name", text: $siteName)
             TextField("example.com", text: $siteAddress)
@@ -145,29 +206,17 @@ struct LauncherView: View {
         } message: {
             Text(library.message ?? "")
         }
-        .photosPicker(isPresented: $showPhotos, selection: $photoItem, matching: .images)
-        .onChange(of: photoItem) { item in
-            guard let item, let target = iconTarget else { return }
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self) {
-                    library.setIcon(data, for: target)
-                }
-                photoItem = nil
-            }
-        }
     }
 
     private var addMenu: some View {
         Menu {
             Button {
-                importTypes = [.html, .zip]
-                showImporter = true
+                LauncherController.current?.pickFiles(folders: false)
             } label: {
                 Label("Import HTML or Zip", systemImage: "doc.badge.plus")
             }
             Button {
-                importTypes = [.folder]
-                showImporter = true
+                LauncherController.current?.pickFiles(folders: true)
             } label: {
                 Label("Import Folder", systemImage: "folder.badge.plus")
             }
@@ -195,8 +244,7 @@ struct LauncherView: View {
         }
 
         Button {
-            iconTarget = app
-            showPhotos = true
+            LauncherController.current?.pickIcon(for: app)
         } label: {
             Label("Choose Icon", systemImage: "photo")
         }
