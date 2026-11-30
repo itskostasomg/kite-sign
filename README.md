@@ -40,6 +40,8 @@ On the file select, hold X to erase all saved progress.
 
 Open `index.html` in a browser. No build step and no server needed. Headphones help.
 
+On iPhone or iPad, it also ships inside **Kite**, a full-screen HTML app launcher in [`ios/`](ios/README.md).
+
 **Content warning:** jumpscares, loud screams, flashing lights and horror themes. You can reduce flashing from the first screen (F).
 
 ## Code layout

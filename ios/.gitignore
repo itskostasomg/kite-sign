@@ -1,0 +1,5 @@
+build/
+Payload/
+*.ipa
+Kite.xcodeproj/
+build.log

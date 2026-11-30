@@ -1,0 +1,50 @@
+name: Kite
+options:
+  bundleIdPrefix: app.kitesign
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation
+    exactVersion: 0.9.19
+targets:
+  Kite:
+    type: application
+    platform: iOS
+    sources:
+      - path: Kite
+    dependencies:
+      - package: ZIPFoundation
+    settings:
+      base:
+        PRODUCT_NAME: Kite
+        PRODUCT_BUNDLE_IDENTIFIER: app.kitesign.kite
+        INFOPLIST_FILE: Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    postCompileScripts:
+      - name: Bundle sample apps
+        basedOnDependencyAnalysis: false
+        script: |
+          # Ship the HTML apps from this repo inside Kite so they show up on first launch.
+          set -e
+          DEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Bundled"
+          rm -rf "$DEST"
+          mkdir -p "$DEST/PIP.EXE"
+          cp "${SRCROOT}/../index.html" "$DEST/PIP.EXE/"
+          cp -R "${SRCROOT}/../js" "$DEST/PIP.EXE/"
+          cp -R "${SRCROOT}/Samples/." "$DEST/"
+schemes:
+  Kite:
+    build:
+      targets:
+        Kite: all
+    run:
+      config: Debug
+    archive:
+      config: Release
