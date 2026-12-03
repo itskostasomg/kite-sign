@@ -395,7 +395,7 @@ pre{margin:10px 0 0;padding:12px;border-radius:12px;background:rgba(0,0,0,.45);b
           <div class="card">
             <div class="ch"><h2>API address</h2></div>
             <div class="f"><label for="baseIn">Base URL</label><input id="baseIn" class="in" type="url" spellcheck="false" autocomplete="off"></div>
-            <div class="row"><button class="btn" id="baseSave" type="button">Save address</button><button class="lnk" id="baseReset" type="button">Use JEMSU staging</button></div>
+            <div class="row"><button class="btn" id="baseSave" type="button">Save address</button><button class="lnk" id="baseReset" type="button">Reset to default</button></div>
           </div>
           <div class="card">
             <div class="ch"><h2>Tracked jobs</h2></div>
@@ -450,7 +450,8 @@ const LS = {
   del(k) { try { localStorage.removeItem(k); } catch {} }
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DEF_BASE = 'https://app-staging.jemsu.ai/api/v1';
+const PROXIED = !!document.querySelector('meta[name="jemsu-proxy"]'); // set when served by worker.js
+const DEF_BASE = PROXIED ? location.origin + '/api/v1' : 'https://app-staging.jemsu.ai/api/v1';
 const POLL_MS = 10000, LINK_TTL = 50 * 60e3;
 
 const MODELS = [
@@ -491,7 +492,9 @@ let jobs = {}, remote = {}, timers = {}, styles = {preset:null, mine:null}, styl
 let cur = 'create', busy = false, netErr = '', keyBad = false, lastRes = null, libErr = '', modalId = null;
 const demo = () => !key;
 const inClaude = (() => { try { return /claude/i.test(location.hostname) || [...(location.ancestorOrigins || [])].some(o => /claude\.ai/.test(o)) || (location.origin === 'null' && /claude/i.test(document.referrer)); } catch { return false; } })();
-const blockMsg = () => inClaude
+const blockMsg = () => PROXIED && base === DEF_BASE
+  ? "Couldn't reach JEMSU through this site. Check your connection and try again."
+  : inClaude
   ? "Claude's artifact viewer doesn't let pages call outside APIs, so live mode can't run here. Open the standalone app (Settings explains how)."
   : base === DEF_BASE
     ? "JEMSU's API doesn't accept requests from web pages on other sites (it sends no CORS headers). Point Settings > API address at your proxy."
@@ -1035,7 +1038,7 @@ document.addEventListener('click', async e => {
   if (b.id === 'crR') return loadCredits();
   if (b.id === 'lRef') return loadLibrary();
   if (b.id === 'baseSave') { const v = $('#baseIn').value.trim(); if (!/^https?:\/\//i.test(v)) return toast('Enter a full URL', 'It should start with https://', 'bad'); base = v.replace(/\/+$/, ''); LS.set('jemsu.base', base); netErr = ''; renderBanner(); toast('API address saved', base, 'ok'); loadCredits(); return; }
-  if (b.id === 'baseReset') { base = DEF_BASE; LS.set('jemsu.base', base); $('#baseIn').value = base; toast('Using JEMSU staging', base); return; }
+  if (b.id === 'baseReset') { base = DEF_BASE; LS.set('jemsu.base', base); $('#baseIn').value = base; toast('Back to the default address', base); return; }
   if (b.id === 'clearJobs') {
     if (b.dataset.arm) { Object.values(timers).forEach(clearTimeout); timers = {}; jobs = {}; saveJobs(); renderSettings(); renderNav(); toast('Tracked jobs cleared'); delete b.dataset.arm; b.textContent = 'Forget tracked jobs'; }
     else { b.dataset.arm = 1; b.textContent = 'Click again to confirm'; setTimeout(() => { if (b.isConnected) { delete b.dataset.arm; b.textContent = 'Forget tracked jobs'; } }, 4000); }

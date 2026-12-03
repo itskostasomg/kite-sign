@@ -3,13 +3,23 @@
 A single-file web app for making videos with the JEMSU API: create, watch renders, browse your library.
 
 - `index.html`: the whole app. No build step. It makes videos only: no image-model picker, and every request sends `music: false`.
-- `proxy-worker.js`: a small Cloudflare Worker that adds CORS headers in front of the JEMSU API.
+- `worker.js`: a Cloudflare Worker that serves the app and the API from one address. Start here.
+- `proxy-worker.js`: an API-only CORS proxy, if you host the page elsewhere.
 
-## Using it
+## Using it (works on a phone)
 
-1. Open `index.html` in a browser. With no key saved it runs in sample mode, with fake data and nothing sent anywhere.
-2. Go to **Settings** and add one or more JEMSU API keys. You can name them, switch the active key from the sidebar, and remove them. Keys live only in this browser's localStorage. Each key tracks its own jobs.
-3. The JEMSU API doesn't send CORS headers right now, so browsers block direct calls from other sites. Deploy `proxy-worker.js` as a Cloudflare Worker, then set **Settings → API address** to `https://<your-worker>.workers.dev/api/v1`.
+The JEMSU API blocks calls from web pages on other sites (no CORS headers), and Claude's artifact viewer blocks all outside calls. `worker.js` gets around both: one free Cloudflare Worker serves the app *and* forwards `/api/v1/*` to JEMSU from the same address, so there is nothing for the browser to block.
+
+1. Sign up at dash.cloudflare.com (free).
+2. Workers & Pages > Create > Create Worker, name it `jemsu-studio`, Deploy.
+3. Edit code, replace everything with `worker.js`, Deploy.
+4. Open `https://jemsu-studio.<your-subdomain>.workers.dev`, go to Settings and add your API key.
+
+The worker loads `index.html` from this branch on GitHub, so pushing changes here updates the app (within a few minutes). With no key saved the app runs in sample mode.
+
+Keys live only in your browser's localStorage. You can save several, name them and switch between them. Each key tracks its own jobs.
+
+`proxy-worker.js` is the older API-only proxy, for when you host the page somewhere else.
 
 ## Video length
 
