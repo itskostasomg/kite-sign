@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JEMSU Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  a working studio tool: quiet chrome, the prompt and the renders do the talking
+   IDEA   an editing suite at night: dark glass panels over a softly lit cutting room
+   PICTURE the prompt box and model "film stock" cards up top; renders as lit frames with live progress
+   COLOUR graphite ground, frosted glass, one coral "tally light" accent, green/red only for done/failed
+   TYPE   Geist throughout, weight contrast instead of extra faces
+   LAYOUT sidebar | form + sticky summary; phone: header, form, bottom tabs and a sticky generate bar */
+:root{color-scheme:dark;--bg:#08090b;--g1:rgba(255,255,255,.045);--g2:rgba(255,255,255,.07);--g3:rgba(255,255,255,.11);--ln:rgba(255,255,255,.08);--ln2:rgba(255,255,255,.15);--ink:#f3f4f6;--mut:#a1a6b0;--dim:#6f7580;--acc:#ff6a3d;--acc2:#ffa77f;--ok:#3ddc97;--bad:#ff5470;--warn:#ffcc66;--r:18px;--side:236px}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 Geist,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(60vw 50vh at 85% -10%,rgba(255,106,61,.16),transparent 70%),radial-gradient(50vw 60vh at -10% 110%,rgba(31,182,166,.10),transparent 70%)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--acc2)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+[hidden]{display:none!important}
+.app{display:grid;grid-template-columns:var(--side) minmax(0,1fr);min-height:100%}
+.side{position:sticky;top:0;height:100vh;height:100dvh;padding:22px 14px;border-right:1px solid var(--ln);background:rgba(10,11,14,.6);backdrop-filter:blur(20px);display:flex;flex-direction:column;gap:6px}
+.logo{display:flex;align-items:center;gap:10px;padding:4px 10px 22px;font-weight:700;font-size:19px;letter-spacing:-.02em}
+.logo small{font-weight:500;color:var(--mut);font-size:15px}
+.nv{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--mut);font-weight:500;text-align:left;transition:background .2s,color .2s}
+.nv svg{width:20px;height:20px;flex:none}
+.nv:hover{background:var(--g1);color:var(--ink)}
+.nv.on{background:var(--g2);color:var(--ink)}
+.nv .bd{margin-left:auto;min-width:22px;height:22px;padding:0 7px;border-radius:99px;background:var(--acc);color:#1a0a04;font-size:12.5px;font-weight:700;display:grid;place-items:center}
+.side .foot{margin-top:auto;padding:12px;border-radius:14px;background:var(--g1);border:1px solid var(--ln);font-size:13px;color:var(--mut)}
+.main{display:flex;flex-direction:column;min-height:100vh;padding:0 max(3vw,16px) 48px}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:16px 0 14px;background:linear-gradient(var(--bg) 55%,rgba(8,9,11,0));}
+.top h1{margin:0;font-size:clamp(24px,3vw,32px);line-height:1.05;letter-spacing:-.025em;font-weight:650}
+.top .mlogo{display:none}
+.cred{margin-left:auto;display:flex;align-items:center;gap:4px;padding:4px 4px 4px 14px;border-radius:99px;background:var(--g2);border:1px solid var(--ln);backdrop-filter:blur(14px);white-space:nowrap}
+.cred b{font-variant-numeric:tabular-nums;font-weight:650}
+.cred span{color:var(--mut);font-size:14px;margin-left:4px}
+.ib{width:38px;height:38px;display:grid;place-items:center;border-radius:99px;border:0;background:none;color:var(--mut)}
+.ib:hover{background:var(--g2);color:var(--ink)}
+.ib svg{width:18px;height:18px}
+.spin svg{animation:rot 1s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.banner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px;margin-bottom:16px;border-radius:14px;border:1px solid var(--ln2);background:var(--g1);font-size:14.5px}
+.banner.warn{border-color:rgba(255,204,102,.35);background:rgba(255,204,102,.07)}
+.banner.err{border-color:rgba(255,84,112,.4);background:rgba(255,84,112,.08)}
+.banner p{margin:0;flex:1 1 280px}
+.view{display:none;animation:in .35s ease both}
+.view.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02));border:1px solid var(--ln);border-radius:var(--r);padding:20px;backdrop-filter:blur(18px);margin-bottom:16px}
+.ch{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.ch h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em}
+.hint{color:var(--dim);font-size:13.5px}
+.cgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.prompt{padding:6px 6px 12px;transition:border-color .2s}
+.prompt:focus-within{border-color:rgba(255,106,61,.55)}
+.prompt textarea{display:block;width:100%;min-height:170px;resize:vertical;padding:16px;border:0;background:none;font-size:19px;line-height:1.45;outline:0}
+.prompt textarea::placeholder{color:var(--dim)}
+.prow{display:flex;gap:10px;align-items:center;padding:0 10px}
+.prow .in{flex:1}
+.cnt{color:var(--dim);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.in{width:100%;min-height:46px;padding:11px 14px;border-radius:12px;border:1px solid var(--ln2);background:rgba(0,0,0,.32);font-size:16px;transition:border-color .2s}
+.in:focus{border-color:rgba(255,106,61,.6);outline:0}
+textarea.in{resize:vertical;min-height:96px;line-height:1.45}
+select.in{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 19px) 20px,calc(100% - 14px) 20px;background-size:5px 5px;background-repeat:no-repeat;padding-right:36px}
+select.in option{background:#15171b}
+.f{margin-bottom:14px}
+.f>label,.lab{display:block;font-size:13.5px;color:var(--mut);margin-bottom:6px}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:0 14px}
+.models{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.mc{position:relative;padding:0 0 12px;border-radius:14px;border:1px solid var(--ln);background:var(--g1);text-align:left;overflow:hidden;transition:transform .2s,border-color .2s}
+.mc:hover{transform:translateY(-2px);border-color:var(--ln2)}
+.mc.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.mc .sw{display:block;aspect-ratio:4/3;margin-bottom:10px}
+.mc b{display:block;padding:0 12px;font-weight:600}
+.mc small{display:block;padding:0 12px;color:var(--dim);font-size:13px}
+.mc .tag{position:absolute;top:8px;left:8px;padding:2px 8px;border-radius:99px;background:rgba(0,0,0,.55);font-size:12.5px;backdrop-filter:blur(8px)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:4px;border-radius:13px;background:rgba(0,0,0,.35);border:1px solid var(--ln)}
+.seg button{min-height:38px;padding:0 14px;border:0;border-radius:9px;background:none;color:var(--mut);font-weight:500;display:inline-flex;align-items:center;gap:8px;transition:background .2s,color .2s}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--ink);color:#0b0c0f}
+.fr{display:inline-block;border:1.5px solid currentColor;border-radius:3px}
+.len{margin:4px 0 18px}
+.lenv{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+.lenv b{font-size:44px;line-height:1;font-weight:650;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.lenv span{color:var(--mut)}
+.lenv .chips{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--ln2);background:none;color:var(--mut);font-size:13.5px}
+.chip:hover,.chip.on{color:var(--ink);border-color:var(--ink)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:none;--p:10%}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:linear-gradient(90deg,var(--acc) var(--p),var(--g3) var(--p))}
+input[type=range]::-moz-range-track{height:6px;border-radius:99px;background:linear-gradient(90deg,var(--acc) var(--p),var(--g3) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 5px rgba(255,106,61,.25)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 5px rgba(255,106,61,.25)}
+.ticks{position:relative;height:18px;color:var(--dim);font-size:12.5px}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.line>span{font-weight:550}
+.line small{display:block;color:var(--dim);font-weight:400;font-size:13px}
+hr{border:0;border-top:1px solid var(--ln);margin:6px 0 16px}
+.wc{font-size:13px;color:var(--dim);margin-top:6px}
+.wc.bad{color:var(--warn)}
+.capw{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:18px;align-items:start}
+.cprev{position:relative;aspect-ratio:9/16;border-radius:10px;overflow:hidden;border:1px solid var(--ln2)}
+.cprev i{position:absolute;left:8%;right:8%;transform:translateY(-50%);text-align:center;font-style:normal;font-weight:700;font-size:11px;line-height:1.2;text-shadow:0 1px 3px #000}
+.hexw{display:flex;gap:8px;align-items:center}
+.hexw .in{flex:1;text-transform:uppercase}
+.hexw input[type=color]{width:46px;height:46px;flex:none;padding:3px;border-radius:12px;border:1px solid var(--ln2);background:rgba(0,0,0,.32)}
+.tabs{display:flex;gap:4px;margin-left:auto}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-height:460px;overflow:auto;padding:2px}
+.sc{padding:0;border-radius:14px;border:1px solid var(--ln);background:var(--g1);text-align:left;overflow:hidden;transition:border-color .2s,transform .2s}
+.sc:hover{transform:translateY(-2px);border-color:var(--ln2)}
+.sc.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.sc .th{position:relative;display:block;aspect-ratio:1/1}
+.sc .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sc b{display:block;padding:8px 10px 2px;font-weight:600;font-size:14.5px}
+.sc small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:0 10px 10px;color:var(--dim);font-size:12.5px}
+.selst{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:10px 12px;border-radius:12px;background:rgba(255,106,61,.08);border:1px solid rgba(255,106,61,.3);font-size:14.5px}
+.selst p{margin:0;flex:1 1 200px;color:var(--mut);font-size:13.5px}
+.more>summary{cursor:pointer;font-weight:600;font-size:17px;list-style:none;display:flex;align-items:center;gap:10px}
+.more>summary::after{content:"+";margin-left:auto;color:var(--mut);font-size:22px;font-weight:400}
+.more[open]>summary{margin-bottom:16px}
+.more[open]>summary::after{content:"\2212"}
+.sum{position:sticky;top:78px}
+.sum dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:0 0 18px;font-size:14.5px}
+.sum dt{color:var(--dim)}
+.sum dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.go{width:100%;min-height:54px;border:0;border-radius:14px;background:var(--acc);color:#1a0a04;font-weight:700;font-size:16.5px;display:flex;align-items:center;justify-content:center;gap:10px;transition:filter .2s,transform .1s}
+.go:hover{filter:brightness(1.08)}
+.go:active{transform:scale(.99)}
+.go:disabled{opacity:.55;cursor:not-allowed}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--ln2);background:var(--g1);color:var(--ink);font-weight:550;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;text-decoration:none}
+.btn:hover{background:var(--g2)}
+.btn.pri{background:var(--ink);color:#0b0c0f;border-color:var(--ink)}
+.btn.dng{color:var(--bad);border-color:rgba(255,84,112,.4)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn svg{width:17px;height:17px}
+.lnk{border:0;background:none;color:var(--acc2);padding:4px;font-size:13.5px;text-decoration:underline}
+.errs{margin:12px 0 0;padding:10px 12px 10px 28px;border-radius:12px;background:rgba(255,84,112,.08);border:1px solid rgba(255,84,112,.35);color:#ffc2cc;font-size:14px}
+.pl{margin-top:14px}
+.pl summary{cursor:pointer;color:var(--mut);font-size:14px}
+pre{margin:10px 0 0;padding:12px;border-radius:12px;background:rgba(0,0,0,.45);border:1px solid var(--ln);font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow:auto;max-height:280px;white-space:pre-wrap;overflow-wrap:anywhere}
+.res{margin-top:14px;padding:14px;border-radius:14px;border:1px solid rgba(61,220,151,.35);background:rgba(61,220,151,.07);font-size:14.5px}
+.res.bad{border-color:rgba(255,84,112,.4);background:rgba(255,84,112,.08)}
+.res big{display:block;font-size:30px;font-weight:650;letter-spacing:-.02em;line-height:1.1}
+.res ul{margin:8px 0 0;padding-left:18px;color:var(--warn)}
+.gobar{display:none}
+.jobs{display:grid;gap:12px}
+.job{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:18px;align-items:center;padding:14px}
+.job .th{position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden}
+.job .th img,.lc .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.job h3{margin:0 0 2px;font-size:16.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.job .stg{color:var(--ink);font-size:14.5px;margin:6px 0 8px}
+.job .stg em{font-style:normal;color:var(--mut)}
+.meta{color:var(--dim);font-size:13.5px;display:flex;gap:6px 14px;flex-wrap:wrap}
+.meta span{white-space:nowrap}
+.bar{height:8px;border-radius:99px;background:var(--g2);overflow:hidden}
+.bar i{position:relative;display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .8s ease;overflow:hidden}
+.bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:sh 1.8s ease-in-out infinite}
+@keyframes sh{to{transform:translateX(100%)}}
+.bar.ok i{background:var(--ok)}.bar.ok i::after,.bar.bad i::after{display:none}
+.bar.bad i{background:var(--bad)}
+.pct{display:flex;justify-content:space-between;color:var(--dim);font-size:13px;margin-top:6px;font-variant-numeric:tabular-nums}
+.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.sec{margin:26px 0 12px;font-size:15px;color:var(--mut);font-weight:550}
+.empty{padding:48px 20px;text-align:center;color:var(--mut)}
+.empty h3{margin:0 0 6px;color:var(--ink);font-size:20px}
+.lbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.lbar .in{width:auto;flex:1 1 150px}
+.lbar .q{flex:3 1 240px}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:14px}
+.lc{padding:0;border-radius:var(--r);border:1px solid var(--ln);background:var(--g1);text-align:left;overflow:hidden;transition:transform .25s,border-color .25s}
+.lc:hover{transform:translateY(-3px);border-color:var(--ln2)}
+.lc .th{position:relative;display:block;aspect-ratio:16/10}
+.lc .th .st{position:absolute;top:10px;left:10px}
+.lc .th .du{position:absolute;bottom:10px;right:10px;padding:2px 8px;border-radius:7px;background:rgba(0,0,0,.65);font-size:12.5px;font-variant-numeric:tabular-nums}
+.lc .bd2{display:block;padding:12px 14px 14px}
+.lc b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12.5px;font-weight:600;background:rgba(0,0,0,.6);backdrop-filter:blur(8px);white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.p-completed{color:var(--ok)}.p-failed{color:var(--bad)}.p-pending{color:var(--acc2)}
+.p-pending::before{animation:pu 1.4s ease-in-out infinite}
+@keyframes pu{50%{opacity:.25}}
+.tg{display:inline-block;padding:1px 8px;border-radius:6px;background:var(--g2);color:var(--mut);font-size:12.5px;white-space:nowrap}
+.art{position:absolute;inset:0}
+.art::after{content:"";position:absolute;inset:0;background:radial-gradient(transparent 50%,rgba(0,0,0,.45)),repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px)}
+.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(3,4,6,.7);backdrop-filter:blur(10px);animation:fd .2s ease both}
+@keyframes fd{from{opacity:0}}
+.mp{position:relative;width:min(1040px,100%);max-height:calc(100dvh - 32px);overflow:auto;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);border-radius:22px;border:1px solid var(--ln2);background:#111317;animation:in .3s ease both}
+.mv{position:relative;background:#000;display:grid;place-items:center;min-height:320px}
+.mv video{display:block;width:100%;max-height:78dvh;background:#000}
+.mv .art{position:absolute}
+.mv .ov{position:relative;z-index:1;padding:20px;text-align:center;color:#fff;text-shadow:0 1px 8px #000;font-size:14.5px}
+.mi{padding:22px;display:flex;flex-direction:column;gap:14px}
+.mi h2{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.02em;padding-right:40px}
+.mi h4{margin:0 0 4px;font-size:13.5px;color:var(--dim);font-weight:500}
+.mi p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px}
+.mx{position:absolute;top:12px;right:12px;z-index:3;background:rgba(0,0,0,.5)}
+.toasts{position:fixed;right:18px;bottom:18px;z-index:60;display:grid;gap:10px;width:min(380px,calc(100vw - 32px))}
+.toast{display:flex;gap:12px;align-items:flex-start;padding:14px 14px 14px 16px;border-radius:14px;border:1px solid var(--ln2);background:rgba(22,24,29,.92);backdrop-filter:blur(16px);animation:ti .35s cubic-bezier(.2,.9,.3,1.2) both;font-size:14.5px}
+.toast .dot{width:10px;height:10px;margin-top:6px;border-radius:50%;flex:none;background:var(--acc)}
+.toast.ok .dot{background:var(--ok)}.toast.bad .dot{background:var(--bad)}
+.toast div{flex:1}
+.toast b{display:block}
+.toast .acts{margin-top:8px;justify-content:flex-start}
+@keyframes ti{from{opacity:0;transform:translateY(14px) scale(.97)}}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
+.mask{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid var(--ln)}
+.mask code{font:15px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;flex:1 1 160px;overflow-wrap:anywhere}
+.kr{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;padding:12px 14px;margin-bottom:8px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid var(--ln)}
+.kr.on{border-color:rgba(255,106,61,.5)}
+.kr b{margin-right:8px}
+.kr code{display:block;margin-top:2px;color:var(--mut);font:13.5px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.side .foot .in{min-height:40px;padding:8px 32px 8px 10px;font-size:14px;margin-top:6px;background-position:calc(100% - 17px) 17px,calc(100% - 12px) 17px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.small{color:var(--mut);font-size:14px}
+.small p{margin:0 0 10px}
+.tabbar{display:none}
+@media (max-width:1180px){.cgrid{grid-template-columns:minmax(0,1fr) 300px}.models{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:960px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{display:none}
+  .top .mlogo{display:block}
+  .main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+  .cgrid{grid-template-columns:minmax(0,1fr)}
+  .sum{position:static}
+  .tabbar{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));background:rgba(10,11,14,.85);backdrop-filter:blur(20px);border-top:1px solid var(--ln)}
+  .tabbar .nv{flex-direction:column;gap:3px;min-height:52px;justify-content:center;font-size:12px;position:relative;padding:0}
+  .tabbar .nv .bd{position:absolute;top:2px;left:calc(50% + 6px);margin:0;min-width:18px;height:18px;font-size:11px;padding:0 5px}
+  .gobar.show{display:flex;position:fixed;left:0;right:0;bottom:calc(65px + env(safe-area-inset-bottom,0px));z-index:29;gap:10px;align-items:center;padding:10px 16px;background:rgba(10,11,14,.88);backdrop-filter:blur(20px);border-top:1px solid var(--ln)}
+  .gobar span{flex:1;color:var(--mut);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gobar .go{width:auto;min-height:46px;padding:0 22px}
+  .toasts{bottom:calc(140px + env(safe-area-inset-bottom,0px));right:16px}
+  .mp{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:600px){
+  .main{padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+  .card{padding:16px}
+  .prompt{padding:4px 4px 10px}
+  .prompt textarea{font-size:17px;min-height:140px;padding:12px}
+  .models{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .job{grid-template-columns:96px minmax(0,1fr)}
+  .job .acts{grid-column:1/-1;justify-content:flex-start}
+  .capw{grid-template-columns:minmax(0,1fr) 80px}
+  .cred span{display:none}
+  .lenv{flex-wrap:wrap}.lenv .chips{margin-left:0;width:100%}
+  .mx{top:8px;right:8px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" aria-label="Navigation">
+    <div class="logo"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="5" width="26" height="18" rx="5" fill="none" stroke="#ff6a3d" stroke-width="2"/><circle cx="14" cy="14" r="4.5" fill="#ff6a3d"/><circle cx="6" cy="9" r="1.3" fill="#ff6a3d"/></svg><span>JEMSU <small>Studio</small></span></div>
+    <nav id="sideNav"></nav>
+    <div class="foot" id="sideFoot"></div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <svg class="mlogo" width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="5" width="26" height="18" rx="5" fill="none" stroke="#ff6a3d" stroke-width="2"/><circle cx="14" cy="14" r="4.5" fill="#ff6a3d"/></svg>
+      <h1 id="pt">Create</h1>
+      <div class="cred" title="Credits available">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="#ff6a3d" stroke-width="1.6"/><path d="M8 4.5v7M5.5 8h5" stroke="#ff6a3d" stroke-width="1.6"/></svg>
+        <b id="crN">–</b><span>credits</span>
+        <button class="ib" id="crR" aria-label="Refresh credits"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 3.5v3.5H13"/></svg></button>
+      </div>
+    </header>
+    <div id="banner"></div>
+
+    <section class="view" id="v-create" aria-label="Create">
+      <div class="cgrid">
+        <div>
+          <div class="card prompt">
+            <label for="f-idea" class="sr">Video idea (required)</label>
+            <textarea id="f-idea" data-k="video_idea" placeholder="Describe your video: who's in it, where it happens, what moves, how it should feel."></textarea>
+            <div class="prow"><label for="f-title" class="sr">Title</label><input id="f-title" class="in" data-k="title" placeholder="Title (optional)" autocomplete="off"><span class="cnt" id="ideaCnt"></span></div>
+          </div>
+
+          <div class="card">
+            <div class="ch"><h2>Video model</h2><span class="hint">Pick the engine that renders your shots</span></div>
+            <div class="models" id="models" role="radiogroup" aria-label="Video model"></div>
+            <div class="fg"><div class="f" style="margin:0"><label for="f-img">Image model (keyframes)</label><select id="f-img" class="in" data-k="image_model"></select></div></div>
+          </div>
+
+          <div class="card">
+            <div class="ch"><h2>Format</h2></div>
+            <div class="len">
+              <div class="lenv"><b id="lenOut">15</b><span>seconds</span><span class="hint" id="lenCap"></span>
+                <div class="chips" id="lenChips"></div></div>
+              <label for="f-len" class="sr">Video length in seconds</label>
+              <input type="range" id="f-len" min="5" max="30" step="1" data-k="video_length_sec">
+              <div class="ticks" id="lenTicks"></div>
+            </div>
+            <div class="opts">
+              <div><span class="lab">Aspect ratio</span><div class="seg"><button data-seg="aspectratio" data-v="9:16"><i class="fr" style="width:9px;height:15px"></i>9:16</button><button data-seg="aspectratio" data-v="16:9"><i class="fr" style="width:16px;height:9px"></i>16:9</button></div></div>
+              <div><span class="lab">Resolution</span><div class="seg"><button data-seg="resolution" data-v="720p">720p</button><button data-seg="resolution" data-v="1080p">1080p</button></div></div>
+              <div><span class="lab">Mode</span><div class="seg"><button data-seg="mode" data-v="no-url">From idea</button><button data-seg="mode" data-v="url">From URL</button></div></div>
+            </div>
+            <div class="f" id="urlF" style="margin:16px 0 0"><label for="f-url">Source URL</label><input id="f-url" class="in" type="url" data-k="url" placeholder="https://example.com/product-page" autocomplete="off"></div>
+          </div>
+
+          <div class="card">
+            <div class="ch"><h2>Voice and audio</h2><span class="hint">Auto lets JEMSU decide</span></div>
+            <div class="line"><span>Speech</span><div class="seg"><button data-seg="speech" data-v="">Auto</button><button data-seg="speech" data-v="true">Yes</button><button data-seg="speech" data-v="false">No</button></div></div>
+            <div id="voiceBox">
+              <div class="fg">
+                <div class="f"><label for="f-src">Audio source</label><select id="f-src" class="in" data-k="audio_source"><option value="">Auto</option><option value="native">Native (model audio)</option><option value="voiceover">Voiceover</option><option value="voice_clone">Voice clone</option><option value="voice_design">Voice design</option><option value="none">None</option></select></div>
+                <div class="f vx"><label for="f-gen">Voice gender</label><select id="f-gen" class="in" data-k="voice_gender"><option value="">Auto</option><option value="female">Female</option><option value="male">Male</option></select></div>
+                <div class="f vx"><label for="f-vst">Voice style</label><input id="f-vst" class="in" data-k="voice_style" placeholder="warm documentary narrator"></div>
+              </div>
+              <div class="f vx" id="cloneF"><label for="f-clone">Voice clone sample URL</label><input id="f-clone" class="in" type="url" data-k="voice_clone_sample_url" placeholder="https://…/sample.mp3"></div>
+              <div class="f vx" id="designF"><label for="f-design">Voice design description</label><input id="f-design" class="in" data-k="voice_design_description" placeholder="Low, raspy, unhurried, slight British accent"></div>
+              <div class="f vx"><label for="f-script">Voice script</label><textarea id="f-script" class="in" data-k="voice_script" placeholder="Leave empty and JEMSU writes the script for you."></textarea><div class="wc" id="wc"></div></div>
+            </div>
+            <hr>
+            <div class="line"><span>Music</span><div class="seg"><button data-seg="music" data-v="">Auto</button><button data-seg="music" data-v="true">Yes</button><button data-seg="music" data-v="false">No</button></div></div>
+            <div class="f" id="musicF" style="margin:0"><label for="f-mnotes">Music notes</label><input id="f-mnotes" class="in" data-k="music_notes" placeholder="Slow lo-fi piano, builds at the end"></div>
+          </div>
+
+          <div class="card">
+            <div class="line" style="margin:0"><span>Captions</span><div class="seg"><button data-seg="captions" data-v="">Auto</button><button data-seg="captions" data-v="true">Yes</button><button data-seg="captions" data-v="false">No</button></div></div>
+            <div id="capBox" class="capw" style="margin-top:16px">
+              <div>
+                <div class="f"><label for="f-cpos">Position from top <b id="cposOut"></b> <button class="lnk" data-act="cposAuto" type="button">auto</button></label><input type="range" id="f-cpos" min="0" max="100" step="1" data-k="caption_position"></div>
+                <div class="fg">
+                  <div class="f"><label for="f-ccol">Color (hex, no #)</label><div class="hexw"><input id="f-ccol" class="in" data-k="caption_color" maxlength="6" placeholder="FFFFFF" autocomplete="off" spellcheck="false"><input type="color" id="f-ccolp" aria-label="Pick caption color"></div></div>
+                  <div class="f"><label for="f-clang">Language</label><input id="f-clang" class="in" data-k="caption_language" placeholder="en"></div>
+                </div>
+              </div>
+              <div class="cprev" id="cprev" aria-hidden="true"><div class="art" id="cprevArt"></div><i id="cprevT">Captions sit here</i></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="ch"><h2>Style</h2><div class="tabs seg"><button data-stab="preset">Presets</button><button data-stab="mine">My styles</button></div></div>
+            <div id="styleSel"></div>
+            <div id="styleGrid" class="sgrid"></div>
+          </div>
+
+          <details class="card more" id="more">
+            <summary>References, notes and logo</summary>
+            <div class="f"><label for="f-refs">Reference images, one URL per line <span id="refCnt"></span></label><textarea id="f-refs" class="in" data-k="reference_images" placeholder="https://…/look-1.jpg&#10;https://…/character.png"></textarea></div>
+            <div class="f"><label for="f-notes">Notes for the planner <span id="notesCnt"></span></label><textarea id="f-notes" class="in" data-k="notes" maxlength="4000" placeholder="Anything else: brand rules, shots to avoid, pacing."></textarea></div>
+            <div class="fg">
+              <div class="f"><label for="f-logo">Logo URL</label><input id="f-logo" class="in" type="url" data-k="logo_url" placeholder="https://…/logo.png"></div>
+              <div class="f"><label for="f-lpos">Logo position</label><select id="f-lpos" class="in" data-k="logo_position"><option value="">Auto</option><option value="top-left">Top left</option><option value="top-right">Top right</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option></select></div>
+              <div class="f"><label for="f-lw">Logo width</label><input id="f-lw" class="in" type="number" min="1" inputmode="numeric" data-k="logo_width" data-num="1" placeholder="120"></div>
+            </div>
+          </details>
+        </div>
+
+        <aside class="sum card" aria-label="Summary">
+          <div class="ch"><h2>Ready to render</h2><button class="lnk" data-act="reset" type="button" style="margin-left:auto">Reset form</button></div>
+          <dl id="sumL"></dl>
+          <button class="go" id="goBtn" type="button"><svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6 4.5v11l9-5.5z"/></svg><span>Generate video</span></button>
+          <div id="errs"></div>
+          <details class="pl"><summary>Request body (only what you filled in)</summary><pre id="plPre"></pre></details>
+          <div id="resBox"></div>
+        </aside>
+      </div>
+    </section>
+
+    <div class="gobar" id="gobar"><span id="gobarT"></span><button class="go" data-act="submit" type="button">Generate</button></div>
+
+    <section class="view" id="v-renders" aria-label="Rendering">
+      <div id="jobsBox"></div>
+    </section>
+
+    <section class="view" id="v-library" aria-label="Library">
+      <div class="lbar">
+        <label class="sr" for="lq">Search</label><input id="lq" class="in q" type="search" placeholder="Search titles and prompts">
+        <label class="sr" for="lm">Model</label><select id="lm" class="in"><option value="">All models</option></select>
+        <label class="sr" for="ls">Status</label><select id="ls" class="in"><option value="">Any status</option><option value="completed">Completed</option><option value="pending">Rendering</option><option value="failed">Failed</option></select>
+        <label class="sr" for="lo">Sort</label><select id="lo" class="in"><option value="new">Newest first</option><option value="old">Oldest first</option></select>
+        <button class="btn" id="lRef" type="button"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 3.5v3.5H13"/></svg>Refresh</button>
+      </div>
+      <div id="libNote"></div>
+      <div id="libGrid" class="lgrid"></div>
+    </section>
+
+    <section class="view" id="v-connect" aria-label="Settings">
+      <div class="kgrid">
+        <div>
+          <div class="card">
+            <div class="ch"><h2>API keys</h2><span class="hint">Stored only in this browser</span></div>
+            <div id="keyBox"></div>
+          </div>
+          <div class="card">
+            <div class="ch"><h2>API address</h2></div>
+            <div class="f"><label for="baseIn">Base URL</label><input id="baseIn" class="in" type="url" spellcheck="false" autocomplete="off"></div>
+            <div class="row"><button class="btn" id="baseSave" type="button">Save address</button><button class="lnk" id="baseReset" type="button">Use JEMSU staging</button></div>
+          </div>
+          <div class="card">
+            <div class="ch"><h2>Tracked jobs</h2></div>
+            <p class="small" id="jobCount"></p>
+            <button class="btn dng" id="clearJobs" type="button">Forget tracked jobs</button>
+          </div>
+        </div>
+        <div class="card small">
+          <div class="ch"><h2 style="color:var(--ink)">If requests fail with a network error</h2></div>
+          <p>The JEMSU API doesn't send CORS headers yet, so browsers refuse to let other web pages call it. Claude's artifact viewer also blocks outside requests. Either way the app shows "the API is blocking browser requests".</p>
+          <p>The fix is a tiny proxy that adds the headers. Deploy the code below as a free Cloudflare Worker, then set the base URL above to <code>https://your-worker.workers.dev/api/v1</code>, and open this page as a normal web page (a file on your computer, or GitHub Pages). Your key is sent per request and never stored by the worker.</p>
+          <div class="row"><button class="btn sm" data-act="copyProxy" type="button">Copy proxy code</button></div>
+          <pre id="proxyPre"></pre>
+        </div>
+      </div>
+    </section>
+  </div>
+  <nav class="tabbar" id="tabNav" aria-label="Navigation"></nav>
+</div>
+<div id="modalRoot"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script type="text/plain" id="proxySrc">// JEMSU CORS proxy for Cloudflare Workers
+const UPSTREAM = 'https://app-staging.jemsu.ai';
+const ALLOWED_ORIGINS = []; // e.g. ['https://you.github.io'], empty = any
+
+export default {
+  async fetch(request) {
+    const origin = request.headers.get('Origin') || '*';
+    if (ALLOWED_ORIGINS.length && !ALLOWED_ORIGINS.includes(origin)) return new Response('Origin not allowed', { status: 403 });
+    const cors = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400', 'Vary': 'Origin' };
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith('/api/v1/')) return new Response('Not found', { status: 404, headers: cors });
+    if (request.method !== 'GET' && request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: cors });
+    const headers = new Headers();
+    for (const h of ['Authorization', 'Content-Type']) { const v = request.headers.get(h); if (v) headers.set(h, v); }
+    const upstream = await fetch(UPSTREAM + url.pathname + url.search, { method: request.method, headers, body: request.method === 'POST' ? await request.arrayBuffer() : undefined });
+    const out = new Response(upstream.body, upstream);
+    for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+    return out;
+  }
+};</script>
+
+<script>
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} }
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const DEF_BASE = 'https://app-staging.jemsu.ai/api/v1';
+const POLL_MS = 10000, LINK_TTL = 50 * 60e3;
+
+const MODELS = [
+  {id:'magi-2', name:'Magi-2', sw:'linear-gradient(140deg,#ffb547,#a8361a 60%,#1c0b06)'},
+  {id:'seedance', name:'Seedance', def:true, sw:'linear-gradient(140deg,#ff8a5c,#ff3d6e 55%,#240812)'},
+  {id:'omni', name:'Omni', sw:'linear-gradient(140deg,#5ef0d6,#137a8a 55%,#06141a)'},
+  {id:'grok', name:'Grok', sw:'linear-gradient(140deg,#e9edf2,#5c6573 55%,#0e1013)'},
+  {id:'wan', name:'Wan', sw:'linear-gradient(140deg,#7fb6ff,#2a4fd6 55%,#070d24)'}
+];
+const IMG = [['gpt-image-2.5','GPT Image 2.5 (default)'],['nano-banana-pro','Nano Banana Pro'],['nano-banana','Nano Banana'],['grok-imagine','Grok Imagine']];
+// Longest video each model may make, in seconds (never above 30). Change these if JEMSU's limits differ.
+const MAXLEN = {'magi-2':30, seedance:30, omni:20, grok:15, wan:15};
+const maxFor = m => Math.min(30, MAXLEN[m] || 30);
+const DEF = {video_model:'seedance', image_model:'gpt-image-2.5', video_length_sec:15, aspectratio:'9:16', resolution:'720p', mode:'no-url'};
+const ALWAYS = Object.keys(DEF);
+const KEYS = ['video_idea','title',...ALWAYS,'url','speech','audio_source','voice_gender','voice_style','voice_script','voice_clone_sample_url','voice_design_description','music','music_notes','captions','caption_position','caption_color','caption_language','reference_images','notes','logo_url','logo_position','logo_width','preset_style','my_style'];
+const ICON = {
+  create:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 2.5l1.8 4.6 4.7 1.9-4.7 1.9L10 15.5l-1.8-4.6L3.5 9l4.7-1.9z"/><path d="M15.5 14v4M13.5 16h4"/></svg>',
+  renders:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="4" width="15" height="12" rx="2.5"/><path d="M6 12.5h8M6 9.5h4"/></svg>',
+  library:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="2.5" width="6.5" height="6.5" rx="1.8"/><rect x="11" y="2.5" width="6.5" height="6.5" rx="1.8"/><rect x="2.5" y="11" width="6.5" height="6.5" rx="1.8"/><rect x="11" y="11" width="6.5" height="6.5" rx="1.8"/></svg>',
+  connect:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="10" r="3.8"/><path d="M10.8 10h7M15 10v3M17.8 10v2.4"/></svg>'
+};
+const VIEWS = [['create','Create'],['renders','Rendering'],['library','Library'],['connect','Settings']];
+
+let keys = LS.get('jemsu.keys', null);
+if (!Array.isArray(keys)) {
+  keys = []; const old = LS.get('jemsu.key', '');
+  if (old) { keys.push({id:'k1', label:'Main key', key:old, added:Date.now()}); const oj = LS.get('jemsu.jobs', null); if (oj) LS.set('jemsu.jobs.k1', oj); LS.del('jemsu.key'); LS.set('jemsu.activeKey', 'k1'); }
+  LS.set('jemsu.keys', keys);
+}
+let activeId = LS.get('jemsu.activeKey', '') || '';
+if (!keys.some(k => k.id === activeId)) activeId = keys[0]?.id || '';
+let key = keys.find(k => k.id === activeId)?.key || '';
+const saveKeys = () => LS.set('jemsu.keys', keys);
+let base = LS.get('jemsu.base', DEF_BASE) || DEF_BASE;
+let F = LS.get('jemsu.draft', {}) || {};
+let jobs = {}, remote = {}, timers = {}, styles = {preset:null, mine:null}, styleTab = F.my_style ? 'mine' : 'preset';
+let cur = 'create', busy = false, netErr = '', keyBad = false, lastRes = null, libErr = '', modalId = null;
+const demo = () => !key;
+const jobsKey = () => demo() ? 'jemsu.demo.jobs' : 'jemsu.jobs.' + activeId;
+const loadJobs = () => {
+  jobs = LS.get(jobsKey(), null);
+  if (jobs && typeof jobs === 'object') return;
+  jobs = {};
+  if (demo()) { const s = DS.jobs.find(j => j.jobId === 'demo_ceramic'); if (s) jobs[s.jobId] = {id:s.jobId, createdAt:s.createdAt, payload:s.payload, status:'pending', creditsReserved:74, costSource:'estimate'}; saveJobs(); }
+};
+const saveJobs = () => LS.set(jobsKey(), jobs);
+
+/* ---------- sample backend used when no key is saved ---------- */
+const STAGES = [['queued','waiting for a render slot'],['planning','writing the shot list'],['keyframes','generating images 2 of 6'],['rendering','seg1'],['rendering','seg2'],['quality check','seg1 redo'],['audio','mixing voice and music'],['captions','burning in captions'],['finalizing','uploading']];
+const DS = (() => {
+  let d = LS.get('jemsu.demo.server', null);
+  if (!d) {
+    const n = Date.now(), m = 60e3;
+    const mk = (id, ago, dur, p, extra = {}) => ({jobId:id, createdAt:n - ago, dur, payload:p, ...extra});
+    d = {credits:{creditsAvailable:1180, creditsUsed:420}, jobs:[
+      mk('demo_ceramic', 25e3, 160, {video_idea:'A ceramicist shaping a bowl on a wheel, close-up on clay-covered hands, warm window light, calm piano', title:'Slow Hands', video_model:'seedance', video_length_sec:25, aspectratio:'9:16', resolution:'1080p', mode:'no-url', music:true, music_notes:'calm solo piano'}),
+      mk('demo_market', 26*60*m, 60, {video_idea:'Night market in Taipei, steam rising from dumpling stalls, handheld walk-through between lanterns', title:'Night Market Walk', video_model:'seedance', video_length_sec:30, aspectratio:'9:16', resolution:'1080p', mode:'no-url', speech:false, music:true, captions:false}, {desc:'A handheld walk down a lantern-lit lane, ending on a steamer basket lifted open.', plan:'Six shots. Wide establishing lane, three tracking shots past stalls, two close-ups of steam and dumplings. No dialogue, ambient street sound under a lo-fi beat.'}),
+      mk('demo_phones', 3*24*60*m, 60, {video_idea:'Product teaser: matte black headphones turning slowly on wet slate, rain light, macro details', title:'Wet Stone Teaser', video_model:'omni', video_length_sec:15, aspectratio:'16:9', resolution:'1080p', mode:'no-url', speech:false, music:true, music_notes:'deep pulse, one hit at the logo'}, {desc:'Macro product teaser for matte headphones on rain-soaked stone.', plan:'Four shots: macro drip on the headband, slow 180° turn, ear cup texture rack-focus, logo end card. Music only.'}),
+      mk('demo_sourdough', 5*24*60*m, 60, {video_idea:'Explainer: how a sourdough starter grows, time-lapse jars on a counter with a friendly voiceover', title:'Starter, Explained', video_model:'wan', video_length_sec:15, aspectratio:'16:9', resolution:'720p', mode:'no-url', speech:true, audio_source:'voiceover', voice_gender:'female', voice_style:'friendly teacher', captions:true, caption_color:'FFE066', caption_language:'en'}, {desc:'A short explainer on feeding a sourdough starter, told through jar time-lapses.', plan:'Five shots in three beats: what a starter is, the feeding routine, signs it is ready. Female voiceover, yellow captions near the bottom.'}),
+      mk('demo_kickflip', 9*24*60*m, 60, {video_idea:'Skateboarder at dawn on an empty rooftop parking deck, slow-motion kickflip, long shadows', title:'Dawn Kickflip', video_model:'magi-2', video_length_sec:12, aspectratio:'9:16', resolution:'1080p', mode:'no-url', speech:false}, {desc:'A single slow-motion kickflip against a pink sunrise.', plan:'Three shots: low wide approach, slow-motion trick, landing roll-away. Ambient wind only.'}),
+      mk('demo_mars', 12*24*60*m, 60, {video_idea:'Retro sci-fi trailer for a lighthouse on Mars, deep narrator, 70s film grain', title:'Lighthouse on Mars', video_model:'grok', video_length_sec:15, aspectratio:'16:9', resolution:'1080p', mode:'no-url', speech:true, audio_source:'voiceover', voice_gender:'male'}, {fail:'Quality check failed on seg3 after 3 attempts.'})
+    ], styles:[['cinematic','Cinematic','Anamorphic look, soft contrast, warm highlights'],['anime','Anime cel','Clean line art, flat cel shading, bright skies'],['doc','Documentary','Handheld, natural light, observational framing'],['noir','Neo noir','Hard shadows, wet streets, teal and sodium light'],['clay','Claymation','Handmade clay figures, visible fingerprints, stop-motion'],['ugc','UGC selfie','Phone-shot, front camera, casual talking head'],['product','Studio product','Seamless sweep, softboxes, macro details'],['vhs','90s VHS','Tracking lines, saturated reds, camcorder zoom']],
+    mine:[['ms_brand','Kite brand look','Coral accents, lots of negative space, clean sans titles'],['ms_food','Moody food','Dark wood, low key light, slow pushes']]};
+    LS.set('jemsu.demo.server', d);
+  }
+  return d;
+})();
+const demoView = j => {
+  const el = (Date.now() - j.createdAt) / 1000, p = j.payload, failAt = j.fail ? j.dur * .6 : Infinity;
+  const o = {jobId:j.jobId, createdAt:new Date(j.createdAt).toISOString(), video_idea:p.video_idea, video_model:p.video_model, video_length_sec:p.video_length_sec, aspectratio:p.aspectratio, videoUrl:null, thumbnailUrl:null};
+  if (el >= failAt || (j.fail && el >= j.dur)) return {...o, status:'failed', error:j.fail, progress:{stage:'quality check', detail:'gave up'}};
+  if (el < j.dur) { const i = Math.min(STAGES.length - 1, Math.floor(el / j.dur * STAGES.length)); return {...o, status:'pending', progress:{stage:STAGES[i][0], detail:STAGES[i][1], percent:Math.round(el / j.dur * 100)}}; }
+  return {...o, status:'completed', progress:{stage:'done', detail:''}, videoTitle:p.title || p.video_idea.split(/\s+/).slice(0, 4).join(' '), videoDescription:j.desc || 'Sample render of: ' + p.video_idea, plannerSummary:j.plan || `${Math.max(3, Math.round(p.video_length_sec / 6))} shots planned from your idea, cut to ${p.video_length_sec}s at ${p.aspectratio}.`};
+};
+async function demoApi(path, o) {
+  await sleep(250 + Math.random() * 350);
+  const m = (o.method || 'GET').toUpperCase(), sv = () => LS.set('jemsu.demo.server', DS);
+  if (path === '/credits') return DS.credits;
+  if (path === '/styles' || path === '/my-styles') return (path === '/styles' ? DS.styles : DS.mine).map(([id, name, description]) => ({id, name, description}));
+  let mm = path.match(/^\/(styles|my-styles)\/(.+)$/);
+  if (mm) { const s = (mm[1] === 'styles' ? DS.styles : DS.mine).find(x => x[0] === decodeURIComponent(mm[2])); if (!s) throw apiErr('not_found', 'Style not found.', 404); return {id:s[0], name:s[1], description:s[2]}; }
+  if (path === '/videos' && m === 'POST') {
+    const p = o.body, len = p.video_length_sec || 30;
+    const cost = Math.round(len * (p.resolution === '1080p' ? 1.6 : 1.1) + 10);
+    DS.credits.creditsAvailable -= cost; DS.credits.creditsUsed += cost;
+    const id = 'demo_' + Math.random().toString(36).slice(2, 9);
+    DS.jobs.unshift({jobId:id, createdAt:Date.now(), dur:Math.min(150, 45 + len / 2), payload:p, fail:/\bfail\b/i.test(p.video_idea) ? 'Sample failure: you asked for one.' : undefined});
+    sv();
+    const w = [];
+    if (p.voice_script && p.voice_script.trim().split(/\s+/).length > 2 * len) w.push('voice_script is long for the video length; it may be trimmed.');
+    return {ok:true, jobId:id, creditsReserved:cost, costSource:'estimate', warnings:w};
+  }
+  if (path === '/videos') return {videos:DS.jobs.slice(0, 25).map(demoView)};
+  mm = path.match(/^\/videos\/(.+)$/);
+  if (mm) { const j = DS.jobs.find(x => x.jobId === decodeURIComponent(mm[1])); if (!j) throw apiErr('not_found', 'Job not found.', 404); return demoView(j); }
+  throw apiErr('not_found', 'Unknown endpoint.', 404);
+}
+
+/* ---------- API ---------- */
+function apiErr(code, msg, status = 0) { const e = new Error(msg); e.code = code; e.status = status; return e; }
+async function api(path, o = {}) {
+  if (demo()) return demoApi(path, o);
+  const h = {Authorization:'Bearer ' + key, Accept:'application/json'};
+  if (o.body) h['Content-Type'] = 'application/json';
+  let res;
+  try { res = await fetch(base.replace(/\/+$/, '') + path, {method:o.method || 'GET', headers:h, body:o.body ? JSON.stringify(o.body) : undefined}); }
+  catch {
+    netErr = "Can't reach JEMSU: the API is blocking browser requests from this page (CORS), or you're offline. Settings explains the one-time proxy fix.";
+    renderBanner();
+    throw apiErr('network', netErr);
+  }
+  let data = null;
+  try { data = await res.json(); } catch {}
+  if (netErr) { netErr = ''; renderBanner(); }
+  if (res.status === 401 || data?.error === 'invalid_api_key') {
+    keyBad = true; renderBanner();
+    throw apiErr('invalid_api_key', 'JEMSU rejected your API key (invalid_api_key). Paste a fresh one in Settings.', 401);
+  }
+  if (!res.ok || data?.ok === false) {
+    const raw = data?.message || data?.error || `Request failed (${res.status})`;
+    throw apiErr(data?.error || 'http_' + res.status, typeof raw === 'string' ? raw.replace(/_/g, ' ') : `Request failed (${res.status})`, res.status);
+  }
+  if (keyBad) { keyBad = false; renderBanner(); }
+  return data ?? {};
+}
+
+/* ---------- helpers ---------- */
+const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const PAL = [['#ff6a3d','#3a0f08'],['#1fb6a6','#06222a'],['#ffb547','#331a05'],['#6c8cff','#0b1230'],['#ff4d8d','#2a0a16'],['#9fe0ff','#0a1a24']];
+const art = seed => { const h = hash(seed), [a, b] = PAL[h % PAL.length], [c] = PAL[(h >>> 3) % PAL.length], x = 20 + h % 60, y = 20 + (h >>> 5) % 50;
+  return `background:radial-gradient(90% 80% at ${x}% ${y}%,${a}cc,transparent 62%),radial-gradient(70% 60% at ${100 - x}% ${100 - y / 2}%,${c}88,transparent 70%),linear-gradient(${h % 360}deg,${b},#07080a)`; };
+const fmtS = s => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return m ? `${m}m ${String(s % 60).padStart(2, '0')}s` : `${s}s`; };
+const fmtLen = s => s == null ? '' : s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `0:${String(s).padStart(2, '0')}`;
+const ago = t => { const s = (Date.now() - t) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + 'm ago'; if (s < 86400) return Math.floor(s / 3600) + 'h ago'; return new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric'}); };
+const words = s => (s || '').trim().split(/\s+/).filter(Boolean).length;
+const modelName = id => MODELS.find(m => m.id === id)?.name || id || '';
+const statusLabel = s => ({pending:'Rendering', completed:'Ready', failed:'Failed'}[s] || s || 'Unknown');
+function toast(title, body = '', kind = '', act) {
+  const t = document.createElement('div');
+  t.className = 'toast ' + kind; t.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
+  t.innerHTML = `<span class="dot"></span><div><b>${esc(title)}</b>${body ? `<span class="small">${esc(body)}</span>` : ''}${act ? `<div class="acts"><button class="btn sm">${esc(act[0])}</button></div>` : ''}</div><button class="ib" aria-label="Dismiss"><svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8"><path d="M5 5l10 10M15 5L5 15"/></svg></button>`;
+  const kill = () => t.remove();
+  t.querySelector('.ib').onclick = kill;
+  if (act) t.querySelector('.acts button').onclick = () => { act[1](); kill(); };
+  $('#toasts').append(t);
+  setTimeout(kill, kind === 'bad' ? 12000 : 7000);
+}
+async function copy(text, what = 'Copied') {
+  try { await navigator.clipboard.writeText(text); toast(what); }
+  catch { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); toast(ok ? what : "Couldn't copy here, select the text and copy it by hand.", '', ok ? '' : 'bad'); }
+}
+
+/* ---------- nav ---------- */
+function renderNav() {
+  const pend = Object.values(jobs).filter(j => j.status === 'pending').length;
+  const html = VIEWS.map(([id, label]) => `<button class="nv${cur === id ? ' on' : ''}" data-go="${id}" aria-current="${cur === id ? 'page' : 'false'}">${ICON[id]}<span>${label}</span>${id === 'renders' && pend ? `<span class="bd">${pend}</span>` : ''}</button>`).join('');
+  $('#sideNav').innerHTML = html; $('#tabNav').innerHTML = html;
+  $('#sideFoot').innerHTML = demo() ? 'Sample mode. Add your key in <b>Settings</b> to render for real.'
+    : `<label for="keySw">Active key</label><select id="keySw" class="in">${keys.map(k => `<option value="${esc(k.id)}"${k.id === activeId ? ' selected' : ''}>${esc(k.label)}</option>`).join('')}</select>`;
+}
+function go(v) {
+  if (!VIEWS.some(x => x[0] === v)) v = 'create';
+  cur = v;
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  $('#pt').textContent = VIEWS.find(x => x[0] === v)[1];
+  $('#gobar').classList.toggle('show', v === 'create');
+  renderNav();
+  if (v === 'library') loadLibrary();
+  if (v === 'renders') renderJobs();
+  if (v === 'connect') renderSettings();
+  if (v === 'create' && !styles[styleTab]) loadStyles();
+  try { if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v); } catch {}
+  window.scrollTo(0, 0);
+}
+function renderBanner() {
+  let h = '';
+  if (keyBad) h = `<div class="banner err"><p><b>Your API key was rejected.</b> JEMSU answered invalid_api_key (401). Paste a fresh key in Settings.</p><button class="btn sm" data-go="connect">Open Settings</button></div>`;
+  else if (netErr) h = `<div class="banner warn"><p><b>Can't reach JEMSU.</b> The API is blocking browser requests from this page (CORS), or you're offline. Rendering jobs keep retrying.</p><button class="btn sm" data-go="connect">How to fix</button></div>`;
+  else if (demo()) h = `<div class="banner"><p>You're exploring with sample data, nothing is sent anywhere. Add your JEMSU API key in Settings to make real videos. Tip: put the word "fail" in an idea to see a failed job.</p><button class="btn sm" data-go="connect">Add API key</button></div>`;
+  $('#banner').innerHTML = h;
+}
+
+/* ---------- credits ---------- */
+async function loadCredits() {
+  const b = $('#crR'); b.classList.add('spin');
+  try { const c = await api('/credits'); $('#crN').textContent = Number(c.creditsAvailable ?? 0).toLocaleString(); $('.cred').title = `${Number(c.creditsAvailable ?? 0).toLocaleString()} available, ${Number(c.creditsUsed ?? 0).toLocaleString()} used`; }
+  catch (e) { $('#crN').textContent = '–'; $('.cred').title = e.message; }
+  finally { b.classList.remove('spin'); }
+}
+
+/* ---------- create form ---------- */
+function buildPayload() {
+  const f = {...DEF, ...F}, p = {};
+  const put = (k, v) => { if (typeof v === 'string') v = v.trim(); if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length) || Number.isNaN(v)) return; p[k] = v; };
+  put('video_idea', F.video_idea); put('title', F.title);
+  ALWAYS.forEach(k => put(k, f[k]));
+  if (f.mode === 'url') put('url', F.url);
+  put('speech', F.speech);
+  if (F.speech !== false && F.audio_source !== 'none') {
+    put('audio_source', F.audio_source); put('voice_gender', F.voice_gender); put('voice_style', F.voice_style); put('voice_script', F.voice_script);
+    if (F.audio_source === 'voice_clone') put('voice_clone_sample_url', F.voice_clone_sample_url);
+    if (F.audio_source === 'voice_design') put('voice_design_description', F.voice_design_description);
+  } else if (F.audio_source === 'none') put('audio_source', 'none');
+  put('music', F.music); if (F.music !== false) put('music_notes', F.music_notes);
+  put('captions', F.captions);
+  if (F.captions !== false) { put('caption_position', F.caption_position); put('caption_color', F.caption_color && F.caption_color.replace(/^#/, '').toUpperCase()); put('caption_language', F.caption_language); }
+  put('reference_images', F.reference_images); put('notes', F.notes);
+  put('logo_url', F.logo_url); put('logo_position', F.logo_position); put('logo_width', F.logo_width);
+  if (F.preset_style) put('preset_style', F.preset_style); else put('my_style', F.my_style);
+  return p;
+}
+function validate(p) {
+  const e = [], isUrl = u => /^https?:\/\/\S+$/i.test(u);
+  if (!p.video_idea) e.push('Describe your video idea first.');
+  const mx = maxFor(p.video_model);
+  if (p.video_length_sec < 5 || p.video_length_sec > mx) e.push(`${modelName(p.video_model)} makes videos from 5 to ${mx} seconds.`);
+  if (p.mode === 'url' && !p.url) e.push('Add the source URL, or switch mode to "From idea".');
+  if (p.url && !isUrl(p.url)) e.push('The source URL should start with http:// or https://.');
+  if (p.caption_color && !/^[0-9A-F]{6}$/.test(p.caption_color)) e.push('Caption color must be 6 hex digits, like FFFFFF.');
+  if (p.reference_images?.length > 12) e.push(`Up to 12 reference images (you have ${p.reference_images.length}).`);
+  if (p.reference_images?.some(u => !isUrl(u))) e.push('Each reference image must be an http(s) URL, one per line.');
+  if (p.notes?.length > 4000) e.push('Notes are limited to 4000 characters.');
+  if (p.voice_clone_sample_url && !isUrl(p.voice_clone_sample_url)) e.push('Voice clone sample must be a URL.');
+  if (p.logo_url && !isUrl(p.logo_url)) e.push('Logo URL must start with http:// or https://.');
+  if (p.preset_style && p.my_style) e.push('Pick either a preset style or one of your styles, not both.');
+  return e;
+}
+function setF(k, v) {
+  if (v === '' || v === undefined || v === null || (Array.isArray(v) && !v.length)) delete F[k]; else F[k] = v;
+  LS.set('jemsu.draft', F); derive();
+}
+function fillForm() {
+  $$('[data-k]').forEach(el => {
+    const k = el.dataset.k, v = ALWAYS.includes(k) ? (F[k] ?? DEF[k]) : F[k];
+    el.value = k === 'reference_images' ? (v || []).join('\n') : (v ?? (k === 'caption_position' ? 80 : ''));
+  });
+  derive();
+}
+let lastMx = 0;
+function derive() {
+  const mx = maxFor(F.video_model ?? DEF.video_model), lr = $('#f-len');
+  if (lastMx !== mx) {
+    lr.max = mx; lastMx = mx;
+    $('#lenChips').innerHTML = [5, 10, 15, 20, 30].filter(s => s <= mx).map(s => `<button class="chip" type="button" data-len="${s}">${s}s</button>`).join('');
+    const mid = mx > 15 ? 15 : 10, pos = v => ((v - 5) / (mx - 5) * 100).toFixed(1) + '%';
+    $('#lenTicks').innerHTML = `<span style="left:0">5s</span><span style="left:${pos(mid)}">${mid}s</span><span style="left:100%">${mx}s</span>`;
+  }
+  if ((F.video_length_sec ?? DEF.video_length_sec) > mx) { F.video_length_sec = mx; LS.set('jemsu.draft', F); }
+  const f = {...DEF, ...F}, p = buildPayload();
+  $$('[data-seg]').forEach(b => { const k = b.dataset.seg, v = ALWAYS.includes(k) ? f[k] : F[k]; const on = String(v ?? '') === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $$('.mc').forEach(b => { const on = b.dataset.model === f.video_model; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  const len = f.video_length_sec;
+  if (+lr.value !== len) lr.value = len;
+  $('#lenOut').textContent = len; $('#lenCap').textContent = `${modelName(f.video_model)} goes up to ${mx}s`;
+  lr.style.setProperty('--p', ((len - 5) / (mx - 5) * 100) + '%');
+  $$('#lenChips .chip').forEach(c => c.classList.toggle('on', +c.dataset.len === len));
+  $('#urlF').hidden = f.mode !== 'url';
+  const noVoice = F.speech === false || F.audio_source === 'none';
+  $$('#voiceBox .vx').forEach(x => x.hidden = noVoice);
+  $('#cloneF').hidden = noVoice || F.audio_source !== 'voice_clone';
+  $('#designF').hidden = noVoice || F.audio_source !== 'voice_design';
+  $('#musicF').hidden = F.music === false;
+  $('#capBox').hidden = F.captions === false;
+  const n = words(F.voice_script), lim = 2 * len, wc = $('#wc');
+  wc.textContent = n ? `${n} word${n === 1 ? '' : 's'}. About ${lim} fit in ${len}s${n > lim ? `, so this is ${n - lim} too many and may be cut or rushed.` : '.'}` : `Up to about ${lim} words fit in ${len}s.`;
+  wc.classList.toggle('bad', n > lim);
+  const ic = (F.video_idea || '').length; $('#ideaCnt').textContent = ic ? `${ic} chars` : 'Required';
+  const cp = F.caption_position, cr = $('#f-cpos');
+  $('#cposOut').textContent = cp == null ? 'auto' : cp + '%';
+  cr.style.setProperty('--p', (cp ?? 80) + '%');
+  const col = /^[0-9a-f]{6}$/i.test(F.caption_color || '') ? '#' + F.caption_color : '#ffffff';
+  $('#cprevT').style.top = Math.min(92, Math.max(8, cp ?? 80)) + '%'; $('#cprevT').style.color = col; $('#f-ccolp').value = col;
+  $('#cprev').style.aspectRatio = f.aspectratio === '16:9' ? '16/9' : '9/16';
+  const refs = F.reference_images || []; $('#refCnt').textContent = `(${refs.length} / 12)`; $('#refCnt').style.color = refs.length > 12 ? 'var(--bad)' : '';
+  $('#notesCnt').textContent = `(${(F.notes || '').length} / 4000)`;
+  const yn = v => v === true ? 'Yes' : v === false ? 'No' : 'Auto';
+  const sty = F.preset_style || F.my_style ? (F._styleName || F.preset_style || F.my_style) : 'None';
+  const rows = [['Model', modelName(f.video_model)], ['Images', f.image_model], ['Length', `${len}s`], ['Format', `${f.aspectratio}, ${f.resolution}`], ['Source', f.mode === 'url' ? 'URL' : 'Idea'], ['Speech', F.speech === false ? 'No' : (F.audio_source ? F.audio_source.replace('_', ' ') : yn(F.speech))], ['Music', yn(F.music)], ['Captions', yn(F.captions)], ['Style', sty]];
+  $('#sumL').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('');
+  $('#gobarT').textContent = `${modelName(f.video_model)}, ${len}s, ${f.aspectratio}, ${f.resolution}`;
+  $('#plPre').textContent = JSON.stringify(p, null, 2);
+  renderStyleSel();
+}
+function renderModels() {
+  $('#models').innerHTML = MODELS.map(m => `<button class="mc" type="button" role="radio" data-model="${m.id}"><span class="sw" style="background:${m.sw}"></span>${m.def ? '<span class="tag">Default</span>' : ''}<b>${m.name}</b><small>up to ${maxFor(m.id)}s</small></button>`).join('');
+  $('#f-img').innerHTML = IMG.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+  $('#lm').innerHTML = '<option value="">All models</option>' + MODELS.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+}
+
+/* ---------- styles ---------- */
+const listOf = r => Array.isArray(r) ? r : (r?.styles || r?.myStyles || r?.items || r?.data || r?.videos || []);
+const sId = s => String(s.id ?? s.styleId ?? s.slug ?? s.key ?? '');
+const sImg = s => s.thumbnailUrl || s.previewUrl || s.imageUrl || s.thumbnail || s.preview || s.image || '';
+async function loadStyles(force) {
+  const t = styleTab;
+  if (styles[t] && !force) return renderStyles();
+  $('#styleGrid').innerHTML = '<p class="small">Loading styles…</p>';
+  try { styles[t] = listOf(await api(t === 'preset' ? '/styles' : '/my-styles')); }
+  catch (e) { styles[t] = null; if (styleTab === t) $('#styleGrid').innerHTML = `<p class="small">${esc(e.message)} <button class="lnk" data-act="styleRetry">Try again</button></p>`; return; }
+  if (styleTab === t) renderStyles();
+}
+function renderStyles() {
+  $$('[data-stab]').forEach(b => b.classList.toggle('on', b.dataset.stab === styleTab));
+  const list = styles[styleTab] || [], sel = styleTab === 'preset' ? F.preset_style : F.my_style;
+  $('#styleGrid').innerHTML = list.length ? list.map(s => { const id = sId(s), img = sImg(s);
+    return `<button class="sc${sel === id ? ' on' : ''}" type="button" data-style="${esc(id)}" data-name="${esc(s.name || s.title || id)}"><span class="th"><span class="art" style="${art(id)}"></span>${img ? `<img src="${esc(img)}" alt="" loading="lazy" data-fb>` : ''}</span><b>${esc(s.name || s.title || id)}</b><small>${esc(s.description || s.summary || '')}</small></button>`; }).join('')
+    : `<p class="small">${styleTab === 'mine' ? 'No saved styles yet. Styles you save in JEMSU show up here.' : 'No preset styles returned.'}</p>`;
+}
+function renderStyleSel() {
+  const id = F.preset_style || F.my_style, box = $('#styleSel');
+  if (!id) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="selst"><b>${esc(F._styleName || id)}</b><span class="tg">${F.preset_style ? 'preset_style' : 'my_style'}</span><p id="styleDesc">${esc(F._styleDesc || '')}</p><button class="btn sm" data-act="clearStyle" type="button">Clear</button></div>`;
+}
+async function pickStyle(id, name) {
+  const k = styleTab === 'preset' ? 'preset_style' : 'my_style', other = k === 'preset_style' ? 'my_style' : 'preset_style';
+  if (F[k] === id) { delete F[k]; delete F._styleName; delete F._styleDesc; setF(k, undefined); renderStyles(); return; }
+  delete F[other]; F._styleName = name; F._styleDesc = ''; setF(k, id); renderStyles();
+  try { const d = await api(`/${k === 'preset_style' ? 'styles' : 'my-styles'}/${encodeURIComponent(id)}`); const s = d.style || d;
+    if (F[k] === id) { F._styleDesc = s.description || s.prompt || s.summary || ''; LS.set('jemsu.draft', F); renderStyleSel(); } } catch {}
+}
+
+/* ---------- submit ---------- */
+async function submit() {
+  if (busy) return;
+  const p = buildPayload(), errs = validate(p);
+  $('#errs').innerHTML = errs.length ? `<ul class="errs">${errs.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '';
+  if (errs.length) { toast('Check the form', errs[0], 'bad'); if (!p.video_idea) $('#f-idea').focus(); return; }
+  busy = true; $$('.go').forEach(b => b.disabled = true); $('#goBtn span').textContent = 'Submitting…';
+  try {
+    const r = await api('/videos', {method:'POST', body:p}); // sent once, never retried
+    const id = String(r.jobId);
+    jobs[id] = {id, createdAt:Date.now(), payload:p, status:'pending', creditsReserved:r.creditsReserved, costSource:r.costSource, warnings:r.warnings || []};
+    saveJobs(); lastRes = {ok:true, ...r};
+    toast('Rendering started', `${r.creditsReserved ?? '?'} credits reserved. We'll let you know when it's done.`, 'ok', ['Watch', () => go('renders')]);
+    poll(id, 1500); loadCredits(); renderNav();
+  } catch (e) {
+    lastRes = {ok:false, msg:e.message};
+    toast("Couldn't start the render", e.message, 'bad');
+  } finally {
+    busy = false; $$('.go').forEach(b => b.disabled = false); $('#goBtn span').textContent = 'Generate video'; renderRes();
+  }
+}
+function renderRes() {
+  const r = lastRes, box = $('#resBox');
+  if (!r) { box.innerHTML = ''; return; }
+  if (!r.ok) { box.innerHTML = `<div class="res bad"><b>Not submitted.</b> ${esc(r.msg)}<br><span class="small">Nothing was charged. Fix the issue and press Generate again.</span></div>`; return; }
+  const w = Array.isArray(r.warnings) ? r.warnings : r.warnings ? [r.warnings] : [];
+  box.innerHTML = `<div class="res"><span class="small">Credits reserved</span><big>${esc(r.creditsReserved ?? '–')}</big><span class="small">${r.costSource ? 'Cost source: ' + esc(r.costSource) + '. ' : ''}Job ${esc(r.jobId)}</span>${w.length ? `<ul>${w.map(x => `<li>${esc(typeof x === 'string' ? x : x.message || JSON.stringify(x))}</li>`).join('')}</ul>` : ''}<div class="row" style="margin-top:10px"><button class="btn sm" data-go="renders">Watch progress</button></div></div>`;
+}
+
+/* ---------- polling ---------- */
+const STATUS_KEYS = ['status','progress','videoUrl','thumbnailUrl','videoTitle','videoDescription','plannerSummary','error'];
+function applyJob(id, r) {
+  const j = jobs[id]; if (!j) return;
+  const prev = j.status;
+  STATUS_KEYS.forEach(k => { if (r[k] !== undefined) j[k] = r[k]; });
+  j.linksAt = Date.now(); j.checkedAt = Date.now(); j.lastErr = '';
+  if (prev === 'pending' && j.status !== 'pending' && !j.notified) {
+    j.notified = true; j.finishedAt = Date.now();
+    const t = j.videoTitle || j.payload?.title || 'Your video';
+    if (j.status === 'completed') toast(`${t} is ready`, 'Rendered and saved to your library.', 'ok', ['Watch', () => openModal(id)]);
+    else toast(`${t} failed`, (j.error ? j.error + ' ' : '') + 'The reserved credits are refunded automatically.', 'bad', ['Details', () => openModal(id)]);
+    loadCredits();
+  }
+}
+function poll(id, delay = 0) { clearTimeout(timers[id]); timers[id] = setTimeout(() => tick(id), delay); }
+async function tick(id) {
+  const j = jobs[id]; if (!j) return;
+  try { applyJob(id, await api('/videos/' + encodeURIComponent(id))); }
+  catch (e) {
+    j.checkedAt = Date.now(); j.lastErr = e.message;
+    if (e.code === 'invalid_api_key') { saveJobs(); renderJobs(); return; }
+    if (e.status === 404) { j.status = 'failed'; j.error = 'JEMSU has no job with this ID.'; j.notified = true; }
+  }
+  saveJobs(); renderNav();
+  if (cur === 'renders') renderJobs();
+  if (cur === 'library') renderLibrary();
+  if (modalId === id && j.status !== 'pending') openModal(id, true);
+  if (j.status === 'pending') poll(id, POLL_MS);
+}
+function startPolling() { Object.values(timers).forEach(clearTimeout); timers = {}; Object.values(jobs).forEach((j, i) => { if (j.status === 'pending') poll(j.id, 300 + i * 400); }); }
+
+/* ---------- rendering view ---------- */
+function pctOf(j) {
+  const pr = j.progress || {}, raw = pr.percent ?? pr.pct ?? pr.progress ?? pr.percentage;
+  if (typeof raw === 'number') return {v:raw <= 1 && raw > 0 && !Number.isInteger(raw) ? raw * 100 : raw, est:false};
+  const min = (Date.now() - j.createdAt) / 60e3; return {v:Math.min(95, (1 - Math.exp(-min / 9)) * 100), est:true};
+}
+function jobRow(j) {
+  const t = j.videoTitle || j.payload?.title || j.payload?.video_idea || 'Untitled', pr = j.progress || {};
+  const st = j.status === 'pending' ? `${esc(pr.stage || 'queued')}${pr.detail ? ` <em>– ${esc(pr.detail)}</em>` : ''}` : j.status === 'completed' ? 'Finished' : `Failed${j.error ? ` <em>– ${esc(j.error)}</em>` : ''}`;
+  const p = j.status === 'pending' ? pctOf(j) : {v:100}, cls = j.status === 'completed' ? ' ok' : j.status === 'failed' ? ' bad' : '';
+  const dur = j.finishedAt ? fmtS((j.finishedAt - j.createdAt) / 1000) : null;
+  return `<div class="card job"><div class="th"><span class="art" style="${art(j.id)}"></span>${j.thumbnailUrl && !demo() ? `<img src="${esc(j.thumbnailUrl)}" alt="" data-fb>` : ''}</div>
+  <div><h3>${esc(t)}</h3><div class="meta"><span class="pill p-${esc(j.status)}">${statusLabel(j.status)}</span><span>${esc(modelName(j.payload?.video_model))}</span><span>${esc(j.payload?.video_length_sec ?? '')}s</span>${j.creditsReserved != null ? `<span>${esc(j.creditsReserved)} credits</span>` : ''}</div>
+  <div class="stg">${st}</div><div class="bar${cls}"><i style="width:${p.v.toFixed(1)}%"></i></div>
+  <div class="pct"><span>${j.status === 'pending' ? `Elapsed <b data-el="${j.createdAt}">${fmtS((Date.now() - j.createdAt) / 1000)}</b>` : dur ? `Took ${dur}` : ago(j.createdAt)}</span><span>${j.status === 'pending' ? `${Math.round(p.v)}%${p.est ? ' (estimate)' : ''}` : j.status === 'failed' ? 'Credits refunded' : ''}</span></div>
+  ${j.lastErr && j.status === 'pending' ? `<div class="wc bad">Last check failed: ${esc(j.lastErr)} Retrying every 10s.</div>` : ''}</div>
+  <div class="acts">${j.status !== 'pending' ? `<button class="btn sm pri" data-open="${esc(j.id)}">${j.status === 'completed' ? 'Watch' : 'Details'}</button>` : `<button class="btn sm" data-check="${esc(j.id)}">Check now</button>`}<button class="btn sm" data-untrack="${esc(j.id)}" title="Stop tracking here. The job keeps running on JEMSU.">Hide</button></div></div>`;
+}
+function renderJobs() {
+  const all = Object.values(jobs).sort((a, b) => b.createdAt - a.createdAt);
+  const pend = all.filter(j => j.status === 'pending'), done = all.filter(j => j.status !== 'pending' && Date.now() - (j.finishedAt || j.createdAt) < 6 * 3600e3);
+  $('#jobsBox').innerHTML = (pend.length ? `<p class="small" style="margin-top:0">Checking each job every 10 seconds. Renders often take 20 minutes or more, and you can close this page: they're saved and picked back up when you return.</p><div class="jobs">${pend.map(jobRow).join('')}</div>`
+    : `<div class="card empty"><h3>Nothing rendering right now</h3><p>Start a video and its progress shows up here, stage by stage.</p><button class="btn pri" data-go="create">Create a video</button></div>`)
+    + (done.length ? `<h2 class="sec">Finished in the last 6 hours</h2><div class="jobs">${done.map(jobRow).join('')}</div>` : '');
+}
+
+/* ---------- library ---------- */
+const pick = (o, ...ks) => { for (const k of ks) if (o?.[k] != null && o[k] !== '') return o[k]; };
+function normRemote(v) {
+  const id = String(pick(v, 'jobId', 'id', 'videoId') ?? ''); if (!id) return null;
+  const src = v.input || v.params || v.request || v.payload || v;
+  const payload = {}; KEYS.forEach(k => { if (src[k] != null) payload[k] = src[k]; else if (v[k] != null) payload[k] = v[k]; });
+  if (!payload.video_model) { const m = pick(v, 'videoModel', 'model'); if (m) payload.video_model = m; }
+  if (payload.video_length_sec == null) { const l = pick(v, 'videoLengthSec', 'lengthSec', 'duration'); if (l != null) payload.video_length_sec = +l; }
+  const c = pick(v, 'createdAt', 'created_at', 'created');
+  return {id, payload, status:v.status, progress:v.progress, videoUrl:v.videoUrl, thumbnailUrl:v.thumbnailUrl, videoTitle:pick(v, 'videoTitle', 'title'), videoDescription:v.videoDescription, plannerSummary:v.plannerSummary, error:v.error, createdAt:c ? (typeof c === 'number' ? (c < 1e12 ? c * 1000 : c) : Date.parse(c)) : 0, linksAt:Date.now()};
+}
+function merged(id) {
+  const r = remote[id] || {}, l = jobs[id] || {}, o = {...r};
+  for (const [k, v] of Object.entries(l)) if (v != null && v !== '') o[k] = v;
+  if (r.status && r.status !== 'pending' && l.status === 'pending') { o.status = r.status; o.videoUrl = r.videoUrl; o.thumbnailUrl = r.thumbnailUrl; }
+  if (l.linksAt && r.linksAt && r.linksAt > l.linksAt) { o.videoUrl = r.videoUrl ?? o.videoUrl; o.thumbnailUrl = r.thumbnailUrl ?? o.thumbnailUrl; o.linksAt = r.linksAt; }
+  o.payload = {...(r.payload || {}), ...(l.payload || {})};
+  o.createdAt = l.createdAt || r.createdAt || 0;
+  return o;
+}
+async function loadLibrary() {
+  renderLibrary(true);
+  try { const list = listOf(await api('/videos')); remote = {}; list.map(normRemote).filter(Boolean).forEach(v => { remote[v.id] = v; if (jobs[v.id]?.status === 'pending' && v.status !== 'pending') poll(v.id); }); libErr = ''; }
+  catch (e) { libErr = e.message; }
+  renderLibrary();
+}
+function renderLibrary(loading) {
+  const q = $('#lq').value.trim().toLowerCase(), fm = $('#lm').value, fs = $('#ls').value, so = $('#lo').value;
+  let items = [...new Set([...Object.keys(remote), ...Object.keys(jobs)])].map(merged);
+  items = items.filter(i => (!fm || i.payload.video_model === fm) && (!fs || i.status === fs) && (!q || [i.videoTitle, i.payload.title, i.payload.video_idea, i.id].some(x => String(x || '').toLowerCase().includes(q))));
+  items.sort((a, b) => so === 'old' ? a.createdAt - b.createdAt : b.createdAt - a.createdAt);
+  $('#libNote').innerHTML = libErr ? `<div class="banner warn"><p>Couldn't load your JEMSU videos: ${esc(libErr)} Showing the jobs saved in this browser.</p><button class="btn sm" data-act="libRetry">Try again</button></div>` : loading && !items.length ? '<p class="small">Loading your videos…</p>' : '';
+  $('#libGrid').innerHTML = items.length ? items.map(i => `<button class="lc" type="button" data-open="${esc(i.id)}"><span class="th"><span class="art" style="${art(i.id)}"></span>${i.thumbnailUrl && !demo() ? `<img src="${esc(i.thumbnailUrl)}" alt="" loading="lazy" data-fb>` : ''}<span class="st pill p-${esc(i.status)}">${statusLabel(i.status)}</span>${i.payload.video_length_sec ? `<span class="du">${fmtLen(+i.payload.video_length_sec)}</span>` : ''}</span><span class="bd2"><b>${esc(i.videoTitle || i.payload.title || i.payload.video_idea || 'Untitled')}</b><span class="meta" style="margin-top:6px"><span class="tg">${esc(modelName(i.payload.video_model) || 'model ?')}</span>${i.payload.aspectratio ? `<span class="tg">${esc(i.payload.aspectratio)}</span>` : ''}<span>${i.createdAt ? ago(i.createdAt) : ''}</span></span></span></button>`).join('')
+    : loading ? '' : `<div class="card empty" style="grid-column:1/-1"><h3>${q || fm || fs ? 'No videos match' : 'No videos yet'}</h3><p>${q || fm || fs ? 'Try clearing the search or filters.' : 'Your finished videos land here.'}</p></div>`;
+}
+
+/* ---------- player modal ---------- */
+async function openModal(id, silent) {
+  modalId = id;
+  let i = merged(id);
+  const stale = !demo() && i.status === 'completed' && (!i.videoUrl || Date.now() - (i.linksAt || 0) > LINK_TTL);
+  drawModal(i, stale && !silent);
+  if (stale) { await refreshLinks(id); if (modalId === id) drawModal(merged(id)); }
+}
+async function refreshLinks(id) {
+  try { const r = await api('/videos/' + encodeURIComponent(id)); const n = normRemote({...r, jobId:id}); remote[id] = {...(remote[id] || {}), ...n, payload:{...(remote[id]?.payload || {}), ...n.payload}}; if (jobs[id]) { applyJob(id, r); saveJobs(); } return true; }
+  catch (e) { toast("Couldn't refresh the video link", e.message, 'bad'); return false; }
+}
+function drawModal(i, loading) {
+  const p = i.payload || {}, t = i.videoTitle || p.title || 'Untitled', ar = p.aspectratio === '16:9' ? '16/9' : '9/16';
+  const media = i.status === 'completed' && i.videoUrl && !demo()
+    ? `<video controls playsinline preload="metadata" src="${esc(i.videoUrl)}"${i.thumbnailUrl ? ` poster="${esc(i.thumbnailUrl)}"` : ''}></video>`
+    : `<span class="art" style="${art(i.id)}"></span><div class="ov" style="aspect-ratio:${ar};max-height:70dvh;display:grid;place-items:center">${loading ? 'Refreshing the video link…' : i.status === 'pending' ? `Still rendering: ${esc(i.progress?.stage || 'queued')}${i.progress?.detail ? ' – ' + esc(i.progress.detail) : ''}` : i.status === 'failed' ? 'This render failed.' : demo() ? 'Sample item. Real renders play here.' : 'No video file returned.'}</div>`;
+  $('#modalRoot').innerHTML = `<div class="modal" data-act="closeBg"><div class="mp" role="dialog" aria-modal="true" aria-label="${esc(t)}">
+    <button class="ib mx" data-act="close" aria-label="Close"><svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
+    <div class="mv">${media}</div>
+    <div class="mi"><h2>${esc(t)}</h2>
+      <div class="meta"><span class="pill p-${esc(i.status)}">${statusLabel(i.status)}</span>${p.video_model ? `<span class="tg">${esc(modelName(p.video_model))}</span>` : ''}${p.video_length_sec ? `<span class="tg">${esc(p.video_length_sec)}s</span>` : ''}${p.aspectratio ? `<span class="tg">${esc(p.aspectratio)}</span>` : ''}${p.resolution ? `<span class="tg">${esc(p.resolution)}</span>` : ''}<span>${i.createdAt ? new Date(i.createdAt).toLocaleString() : ''}</span></div>
+      ${i.status === 'failed' ? `<div class="res bad"><b>Render failed.</b> ${esc(i.error || 'No reason given.')}<br><span class="small">The reserved credits are refunded automatically.</span></div>` : ''}
+      ${i.videoDescription ? `<div><h4>Description</h4><p>${esc(i.videoDescription)}</p></div>` : ''}
+      ${i.plannerSummary ? `<div><h4>Planner summary</h4><p>${esc(i.plannerSummary)}</p></div>` : ''}
+      ${p.video_idea ? `<div><h4>Prompt</h4><p>${esc(p.video_idea)}</p></div>` : ''}
+      <div class="row">
+        ${i.status === 'completed' && i.videoUrl && !demo() ? `<a class="btn pri" href="${esc(i.videoUrl)}" target="_blank" rel="noopener" download>Download</a>` : ''}
+        ${p.video_idea ? `<button class="btn" data-act="copyPrompt">Copy prompt</button>` : ''}
+        <button class="btn" data-act="remix">Remix</button>
+        ${!demo() && i.status === 'completed' ? `<button class="btn" data-act="relink">Refresh link</button>` : ''}
+      </div>
+      <p class="small" style="margin:0">Job ${esc(i.id)}${!demo() && i.status === 'completed' ? '. Video links expire after an hour and refresh when you open this again.' : ''}</p>
+    </div></div></div>`;
+  const v = $('#modalRoot video');
+  if (v) v.addEventListener('error', async () => { if (v.dataset.retried) return; v.dataset.retried = 1; if (await refreshLinks(i.id)) { const n = merged(i.id); if (n.videoUrl) v.src = n.videoUrl; } }, {once:true});
+  $('#modalRoot .mx').focus();
+}
+function closeModal() { modalId = null; $('#modalRoot').innerHTML = ''; }
+function remix(id) {
+  const p = merged(id).payload || {}; F = {};
+  KEYS.forEach(k => { if (p[k] != null && p[k] !== '') F[k] = p[k]; });
+  if (F.preset_style && F.my_style) delete F.my_style;
+  styleTab = F.my_style ? 'mine' : 'preset';
+  LS.set('jemsu.draft', F); closeModal(); fillForm(); lastRes = null; renderRes(); go('create');
+  toast('Settings loaded', 'Tweak anything, then press Generate.');
+}
+
+/* ---------- settings ---------- */
+const mask = k => k.length <= 8 ? '•'.repeat(k.length) : k.slice(0, 3) + '•'.repeat(8) + k.slice(-4);
+function renderSettings() {
+  $('#keyBox').innerHTML = keys.map(k => { const on = k.id === activeId;
+      return `<div class="kr${on ? ' on' : ''}"><div><b>${esc(k.label)}</b>${on ? '<span class="pill p-completed">Active</span>' : ''}<code>${esc(mask(k.key))}</code></div><div class="row">${on ? '<button class="btn sm" data-act="testKey">Test</button>' : `<button class="btn sm pri" data-usekey="${esc(k.id)}">Use this key</button>`}<button class="btn sm dng" data-delkey="${esc(k.id)}">Remove</button></div></div>`; }).join('')
+    + `<form id="keyForm" style="margin-top:${keys.length ? 18 : 0}px"><div class="fg"><div class="f"><label for="keyLab">Name (optional)</label><input id="keyLab" class="in" autocomplete="off" placeholder="${keys.length ? 'Client project' : 'Main key'}" maxlength="40"></div>
+      <div class="f"><label for="keyIn">${keys.length ? 'Add another' : 'Paste your'} JEMSU API key</label><input id="keyIn" class="in" type="password" autocomplete="off" spellcheck="false" placeholder="sk_live_…"></div></div>
+      <div class="row"><button class="btn${keys.length ? '' : ' pri'}" type="submit">Save key</button><button class="lnk" type="button" data-act="peek">Show</button></div></form>
+      <p class="small" style="margin:12px 0 0">Keys stay in this browser's local storage and are sent only to the API address below. Each key keeps its own tracked jobs.</p>`;
+  $('#baseIn').value = base;
+  const n = Object.keys(jobs).length; $('#jobCount').textContent = `${n} job${n === 1 ? '' : 's'} tracked in this browser${demo() ? ' (sample mode)' : ''}. Forgetting them doesn't cancel anything on JEMSU.`;
+}
+function useKey(id) {
+  activeId = keys.some(k => k.id === id) ? id : ''; LS.set('jemsu.activeKey', activeId);
+  key = keys.find(k => k.id === activeId)?.key || ''; switchMode();
+}
+function switchMode() {
+  Object.values(timers).forEach(clearTimeout); timers = {}; remote = {}; styles = {preset:null, mine:null}; netErr = ''; keyBad = false; lastRes = null;
+  loadJobs(); startPolling(); renderBanner(); renderNav(); renderSettings(); renderRes(); loadCredits(); loadStyles();
+  if (cur === 'library') loadLibrary();
+}
+
+/* ---------- events ---------- */
+document.addEventListener('input', e => {
+  const el = e.target, k = el.dataset?.k;
+  if (el.id === 'f-ccolp') { $('#f-ccol').value = el.value.slice(1).toUpperCase(); setF('caption_color', el.value.slice(1).toUpperCase()); return; }
+  if (['lq'].includes(el.id)) return renderLibrary();
+  if (!k) return;
+  let v = el.value;
+  if (k === 'reference_images') v = v.split(/\n+/).map(s => s.trim()).filter(Boolean);
+  else if (el.type === 'range' || el.dataset.num) v = v === '' ? undefined : Number(v);
+  else if (k === 'caption_color') v = v.replace(/^#/, '');
+  setF(k, v);
+});
+document.addEventListener('change', e => { if (['lm', 'ls', 'lo'].includes(e.target.id)) renderLibrary(); if (e.target.id === 'keySw') { useKey(e.target.value); toast('Switched key', keys.find(k => k.id === activeId)?.label || ''); } });
+document.addEventListener('error', e => { const t = e.target; if (t.tagName === 'IMG' && t.hasAttribute('data-fb')) t.remove(); }, true);
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'keyForm') return;
+  e.preventDefault();
+  const v = $('#keyIn').value.trim().replace(/^Bearer\s+/i, '');
+  if (!v) { toast('Paste a key first', '', 'bad'); return; }
+  const dup = keys.find(k => k.key === v);
+  if (dup) { useKey(dup.id); toast('Already saved', `Switched to "${dup.label}".`); return; }
+  const id = 'k' + Date.now().toString(36), label = $('#keyLab').value.trim() || (keys.length ? `Key ${keys.length + 1}` : 'Main key');
+  keys.push({id, label, key:v, added:Date.now()}); saveKeys(); useKey(id);
+  toast('API key saved', `"${label}" is now active. Checking your credits…`, 'ok');
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && modalId) closeModal(); });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button,[data-act],a'); if (!b) return;
+  const d = b.dataset;
+  if (d.go) return go(d.go);
+  if (d.seg) { const v = d.v === 'true' ? true : d.v === 'false' ? false : d.v || undefined; setF(d.seg, v); return; }
+  if (d.model) return setF('video_model', d.model);
+  if (d.len) { $('#f-len').value = d.len; return setF('video_length_sec', +d.len); }
+  if (d.stab) { styleTab = d.stab; renderStyles(); return loadStyles(); }
+  if (d.style) return pickStyle(d.style, d.name);
+  if (d.open) return openModal(d.open);
+  if (d.check) return poll(d.check);
+  if (d.usekey) { useKey(d.usekey); toast('Switched key', keys.find(k => k.id === activeId)?.label || '', 'ok'); return; }
+  if (d.delkey) {
+    if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'Click to confirm'; setTimeout(() => { if (b.isConnected) { delete b.dataset.arm; b.textContent = 'Remove'; } }, 4000); return; }
+    const k = keys.find(x => x.id === d.delkey); keys = keys.filter(x => x.id !== d.delkey); saveKeys(); LS.del('jemsu.jobs.' + d.delkey);
+    if (d.delkey === activeId) useKey(keys[0]?.id); else renderSettings();
+    toast('Key removed', keys.length ? `${k?.label || 'Key'} is gone from this browser.` : 'No keys left, back to sample mode.'); return;
+  }
+  if (d.untrack) { clearTimeout(timers[d.untrack]); delete jobs[d.untrack]; saveJobs(); renderJobs(); renderNav(); return; }
+  switch (d.act) {
+    case 'submit': return submit();
+    case 'closeBg': if (e.target === b) closeModal(); return;
+    case 'close': return closeModal();
+    case 'copyPrompt': return copy(merged(modalId).payload?.video_idea || '', 'Prompt copied');
+    case 'remix': return remix(modalId);
+    case 'relink': if (await refreshLinks(modalId)) { drawModal(merged(modalId)); toast('Link refreshed', 'Good for another hour.', 'ok'); } return;
+    case 'reset': F = {}; LS.set('jemsu.draft', F); fillForm(); $('#errs').innerHTML = ''; lastRes = null; renderRes(); renderStyles(); return;
+    case 'clearStyle': delete F._styleName; delete F._styleDesc; delete F.my_style; setF('preset_style', undefined); renderStyles(); return;
+    case 'cposAuto': e.preventDefault(); $('#f-cpos').value = 80; return setF('caption_position', undefined);
+    case 'styleRetry': return loadStyles(true);
+    case 'libRetry': return loadLibrary();
+    case 'testKey': try { const c = await api('/credits'); toast('Connected', `${Number(c.creditsAvailable ?? 0).toLocaleString()} credits available.`, 'ok'); loadCredits(); } catch (er) { toast('Connection failed', er.message, 'bad'); } return;
+    case 'peek': { const i = $('#keyIn'); i.type = i.type === 'password' ? 'text' : 'password'; b.textContent = i.type === 'password' ? 'Show' : 'Hide'; return; }
+    case 'copyProxy': return copy($('#proxySrc').textContent, 'Proxy code copied');
+  }
+  if (b.id === 'goBtn') return submit();
+  if (b.id === 'crR') return loadCredits();
+  if (b.id === 'lRef') return loadLibrary();
+  if (b.id === 'baseSave') { const v = $('#baseIn').value.trim(); if (!/^https?:\/\//i.test(v)) return toast('Enter a full URL', 'It should start with https://', 'bad'); base = v.replace(/\/+$/, ''); LS.set('jemsu.base', base); netErr = ''; renderBanner(); toast('API address saved', base, 'ok'); loadCredits(); return; }
+  if (b.id === 'baseReset') { base = DEF_BASE; LS.set('jemsu.base', base); $('#baseIn').value = base; toast('Using JEMSU staging', base); return; }
+  if (b.id === 'clearJobs') {
+    if (b.dataset.arm) { Object.values(timers).forEach(clearTimeout); timers = {}; jobs = {}; saveJobs(); renderSettings(); renderNav(); toast('Tracked jobs cleared'); delete b.dataset.arm; b.textContent = 'Forget tracked jobs'; }
+    else { b.dataset.arm = 1; b.textContent = 'Click again to confirm'; setTimeout(() => { if (b.isConnected) { delete b.dataset.arm; b.textContent = 'Forget tracked jobs'; } }, 4000); }
+  }
+});
+window.addEventListener('hashchange', () => go(location.hash.slice(1)));
+setInterval(() => $$('[data-el]').forEach(s => s.textContent = fmtS((Date.now() - +s.dataset.el) / 1000)), 1000);
+
+/* ---------- boot ---------- */
+$('#proxyPre').textContent = $('#proxySrc').textContent;
+$('#cprevArt').setAttribute('style', art('caption'));
+renderModels(); loadJobs(); fillForm(); renderStyles(); renderBanner(); renderRes();
+go(location.hash.slice(1) || 'create');
+loadCredits(); startPolling();
+}
+</script>
+</body>
+</html>
