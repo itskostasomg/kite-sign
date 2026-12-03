@@ -2,7 +2,7 @@
 
 A single-file web app for making videos with the JEMSU API: create, watch renders, browse your library.
 
-- `index.html`: the whole app. No build step.
+- `index.html`: the whole app. No build step. It makes videos only: no image-model picker, and every request sends `music: false`.
 - `proxy-worker.js`: a small Cloudflare Worker that adds CORS headers in front of the JEMSU API.
 
 ## Using it

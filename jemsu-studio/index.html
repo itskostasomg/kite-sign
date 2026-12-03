@@ -289,8 +289,7 @@ pre{margin:10px 0 0;padding:12px;border-radius:12px;background:rgba(0,0,0,.45);b
 
           <div class="card">
             <div class="ch"><h2>Video model</h2><span class="hint">Pick the engine that renders your shots</span></div>
-            <div class="models" id="models" role="radiogroup" aria-label="Video model"></div>
-            <div class="fg"><div class="f" style="margin:0"><label for="f-img">Image model (keyframes)</label><select id="f-img" class="in" data-k="image_model"></select></div></div>
+            <div class="models" id="models" role="radiogroup" aria-label="Video model" style="margin:0"></div>
           </div>
 
           <div class="card">
@@ -311,7 +310,7 @@ pre{margin:10px 0 0;padding:12px;border-radius:12px;background:rgba(0,0,0,.45);b
           </div>
 
           <div class="card">
-            <div class="ch"><h2>Voice and audio</h2><span class="hint">Auto lets JEMSU decide</span></div>
+            <div class="ch"><h2>Voice</h2><span class="hint">Music is always off</span></div>
             <div class="line"><span>Speech</span><div class="seg"><button data-seg="speech" data-v="">Auto</button><button data-seg="speech" data-v="true">Yes</button><button data-seg="speech" data-v="false">No</button></div></div>
             <div id="voiceBox">
               <div class="fg">
@@ -323,9 +322,6 @@ pre{margin:10px 0 0;padding:12px;border-radius:12px;background:rgba(0,0,0,.45);b
               <div class="f vx" id="designF"><label for="f-design">Voice design description</label><input id="f-design" class="in" data-k="voice_design_description" placeholder="Low, raspy, unhurried, slight British accent"></div>
               <div class="f vx"><label for="f-script">Voice script</label><textarea id="f-script" class="in" data-k="voice_script" placeholder="Leave empty and JEMSU writes the script for you."></textarea><div class="wc" id="wc"></div></div>
             </div>
-            <hr>
-            <div class="line"><span>Music</span><div class="seg"><button data-seg="music" data-v="">Auto</button><button data-seg="music" data-v="true">Yes</button><button data-seg="music" data-v="false">No</button></div></div>
-            <div class="f" id="musicF" style="margin:0"><label for="f-mnotes">Music notes</label><input id="f-mnotes" class="in" data-k="music_notes" placeholder="Slow lo-fi piano, builds at the end"></div>
           </div>
 
           <div class="card">
@@ -409,7 +405,7 @@ pre{margin:10px 0 0;padding:12px;border-radius:12px;background:rgba(0,0,0,.45);b
         </div>
         <div class="card small">
           <div class="ch"><h2 style="color:var(--ink)">If requests fail with a network error</h2></div>
-          <p>The JEMSU API doesn't send CORS headers yet, so browsers refuse to let other web pages call it. Claude's artifact viewer also blocks outside requests. Either way the app shows "the API is blocking browser requests".</p>
+          <p>The JEMSU API doesn't send CORS headers yet, so browsers refuse to let other web pages call it. Claude's artifact viewer also blocks every outside request, so inside Claude this page can only run in sample mode.</p>
           <p>The fix is a tiny proxy that adds the headers. Deploy the code below as a free Cloudflare Worker, then set the base URL above to <code>https://your-worker.workers.dev/api/v1</code>, and open this page as a normal web page (a file on your computer, or GitHub Pages). Your key is sent per request and never stored by the worker.</p>
           <div class="row"><button class="btn sm" data-act="copyProxy" type="button">Copy proxy code</button></div>
           <pre id="proxyPre"></pre>
@@ -464,13 +460,12 @@ const MODELS = [
   {id:'grok', name:'Grok', sw:'linear-gradient(140deg,#e9edf2,#5c6573 55%,#0e1013)'},
   {id:'wan', name:'Wan', sw:'linear-gradient(140deg,#7fb6ff,#2a4fd6 55%,#070d24)'}
 ];
-const IMG = [['gpt-image-2.5','GPT Image 2.5 (default)'],['nano-banana-pro','Nano Banana Pro'],['nano-banana','Nano Banana'],['grok-imagine','Grok Imagine']];
 // Longest video each model may make, in seconds (never above 30). Change these if JEMSU's limits differ.
 const MAXLEN = {'magi-2':30, seedance:30, omni:20, grok:15, wan:15};
 const maxFor = m => Math.min(30, MAXLEN[m] || 30);
-const DEF = {video_model:'seedance', image_model:'gpt-image-2.5', video_length_sec:15, aspectratio:'9:16', resolution:'720p', mode:'no-url'};
+const DEF = {video_model:'seedance', video_length_sec:15, aspectratio:'9:16', resolution:'720p', mode:'no-url'};
 const ALWAYS = Object.keys(DEF);
-const KEYS = ['video_idea','title',...ALWAYS,'url','speech','audio_source','voice_gender','voice_style','voice_script','voice_clone_sample_url','voice_design_description','music','music_notes','captions','caption_position','caption_color','caption_language','reference_images','notes','logo_url','logo_position','logo_width','preset_style','my_style'];
+const KEYS = ['video_idea','title',...ALWAYS,'url','speech','audio_source','voice_gender','voice_style','voice_script','voice_clone_sample_url','voice_design_description','captions','caption_position','caption_color','caption_language','reference_images','notes','logo_url','logo_position','logo_width','preset_style','my_style'];
 const ICON = {
   create:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 2.5l1.8 4.6 4.7 1.9-4.7 1.9L10 15.5l-1.8-4.6L3.5 9l4.7-1.9z"/><path d="M15.5 14v4M13.5 16h4"/></svg>',
   renders:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="4" width="15" height="12" rx="2.5"/><path d="M6 12.5h8M6 9.5h4"/></svg>',
@@ -491,9 +486,16 @@ let key = keys.find(k => k.id === activeId)?.key || '';
 const saveKeys = () => LS.set('jemsu.keys', keys);
 let base = LS.get('jemsu.base', DEF_BASE) || DEF_BASE;
 let F = LS.get('jemsu.draft', {}) || {};
+['image_model', 'music', 'music_notes'].forEach(k => delete F[k]);
 let jobs = {}, remote = {}, timers = {}, styles = {preset:null, mine:null}, styleTab = F.my_style ? 'mine' : 'preset';
 let cur = 'create', busy = false, netErr = '', keyBad = false, lastRes = null, libErr = '', modalId = null;
 const demo = () => !key;
+const inClaude = (() => { try { return /claude/i.test(location.hostname) || [...(location.ancestorOrigins || [])].some(o => /claude\.ai/.test(o)) || (location.origin === 'null' && /claude/i.test(document.referrer)); } catch { return false; } })();
+const blockMsg = () => inClaude
+  ? "Claude's artifact viewer doesn't let pages call outside APIs, so live mode can't run here. Open the standalone app (Settings explains how)."
+  : base === DEF_BASE
+    ? "JEMSU's API doesn't accept requests from web pages on other sites (it sends no CORS headers). Point Settings > API address at your proxy."
+    : "Couldn't reach your API address. Check the proxy URL in Settings, or your connection.";
 const jobsKey = () => demo() ? 'jemsu.demo.jobs' : 'jemsu.jobs.' + activeId;
 const loadJobs = () => {
   jobs = LS.get(jobsKey(), null);
@@ -504,22 +506,22 @@ const loadJobs = () => {
 const saveJobs = () => LS.set(jobsKey(), jobs);
 
 /* ---------- sample backend used when no key is saved ---------- */
-const STAGES = [['queued','waiting for a render slot'],['planning','writing the shot list'],['keyframes','generating images 2 of 6'],['rendering','seg1'],['rendering','seg2'],['quality check','seg1 redo'],['audio','mixing voice and music'],['captions','burning in captions'],['finalizing','uploading']];
+const STAGES = [['queued','waiting for a render slot'],['planning','writing the shot list'],['scenes','blocking shots 2 of 6'],['rendering','seg1'],['rendering','seg2'],['quality check','seg1 redo'],['audio','mixing voice'],['captions','burning in captions'],['finalizing','uploading']];
 const DS = (() => {
-  let d = LS.get('jemsu.demo.server', null);
+  let d = LS.get('jemsu.demo.server.v2', null);
   if (!d) {
     const n = Date.now(), m = 60e3;
     const mk = (id, ago, dur, p, extra = {}) => ({jobId:id, createdAt:n - ago, dur, payload:p, ...extra});
     d = {credits:{creditsAvailable:1180, creditsUsed:420}, jobs:[
-      mk('demo_ceramic', 25e3, 160, {video_idea:'A ceramicist shaping a bowl on a wheel, close-up on clay-covered hands, warm window light, calm piano', title:'Slow Hands', video_model:'seedance', video_length_sec:25, aspectratio:'9:16', resolution:'1080p', mode:'no-url', music:true, music_notes:'calm solo piano'}),
-      mk('demo_market', 26*60*m, 60, {video_idea:'Night market in Taipei, steam rising from dumpling stalls, handheld walk-through between lanterns', title:'Night Market Walk', video_model:'seedance', video_length_sec:30, aspectratio:'9:16', resolution:'1080p', mode:'no-url', speech:false, music:true, captions:false}, {desc:'A handheld walk down a lantern-lit lane, ending on a steamer basket lifted open.', plan:'Six shots. Wide establishing lane, three tracking shots past stalls, two close-ups of steam and dumplings. No dialogue, ambient street sound under a lo-fi beat.'}),
-      mk('demo_phones', 3*24*60*m, 60, {video_idea:'Product teaser: matte black headphones turning slowly on wet slate, rain light, macro details', title:'Wet Stone Teaser', video_model:'omni', video_length_sec:15, aspectratio:'16:9', resolution:'1080p', mode:'no-url', speech:false, music:true, music_notes:'deep pulse, one hit at the logo'}, {desc:'Macro product teaser for matte headphones on rain-soaked stone.', plan:'Four shots: macro drip on the headband, slow 180° turn, ear cup texture rack-focus, logo end card. Music only.'}),
+      mk('demo_ceramic', 25e3, 160, {video_idea:'A ceramicist shaping a bowl on a wheel, close-up on clay-covered hands, warm window light', title:'Slow Hands', video_model:'seedance', video_length_sec:25, aspectratio:'9:16', resolution:'1080p', mode:'no-url'}),
+      mk('demo_market', 26*60*m, 60, {video_idea:'Night market in Taipei, steam rising from dumpling stalls, handheld walk-through between lanterns', title:'Night Market Walk', video_model:'seedance', video_length_sec:30, aspectratio:'9:16', resolution:'1080p', mode:'no-url', speech:false, captions:false}, {desc:'A handheld walk down a lantern-lit lane, ending on a steamer basket lifted open.', plan:'Six shots. Wide establishing lane, three tracking shots past stalls, two close-ups of steam and dumplings. No dialogue, ambient street sound only.'}),
+      mk('demo_phones', 3*24*60*m, 60, {video_idea:'Product teaser: matte black headphones turning slowly on wet slate, rain light, macro details', title:'Wet Stone Teaser', video_model:'omni', video_length_sec:15, aspectratio:'16:9', resolution:'1080p', mode:'no-url', speech:false}, {desc:'Macro product teaser for matte headphones on rain-soaked stone.', plan:'Four shots: macro drip on the headband, slow 180° turn, ear cup texture rack-focus, logo end card. Ambient sound only.'}),
       mk('demo_sourdough', 5*24*60*m, 60, {video_idea:'Explainer: how a sourdough starter grows, time-lapse jars on a counter with a friendly voiceover', title:'Starter, Explained', video_model:'wan', video_length_sec:15, aspectratio:'16:9', resolution:'720p', mode:'no-url', speech:true, audio_source:'voiceover', voice_gender:'female', voice_style:'friendly teacher', captions:true, caption_color:'FFE066', caption_language:'en'}, {desc:'A short explainer on feeding a sourdough starter, told through jar time-lapses.', plan:'Five shots in three beats: what a starter is, the feeding routine, signs it is ready. Female voiceover, yellow captions near the bottom.'}),
       mk('demo_kickflip', 9*24*60*m, 60, {video_idea:'Skateboarder at dawn on an empty rooftop parking deck, slow-motion kickflip, long shadows', title:'Dawn Kickflip', video_model:'magi-2', video_length_sec:12, aspectratio:'9:16', resolution:'1080p', mode:'no-url', speech:false}, {desc:'A single slow-motion kickflip against a pink sunrise.', plan:'Three shots: low wide approach, slow-motion trick, landing roll-away. Ambient wind only.'}),
       mk('demo_mars', 12*24*60*m, 60, {video_idea:'Retro sci-fi trailer for a lighthouse on Mars, deep narrator, 70s film grain', title:'Lighthouse on Mars', video_model:'grok', video_length_sec:15, aspectratio:'16:9', resolution:'1080p', mode:'no-url', speech:true, audio_source:'voiceover', voice_gender:'male'}, {fail:'Quality check failed on seg3 after 3 attempts.'})
     ], styles:[['cinematic','Cinematic','Anamorphic look, soft contrast, warm highlights'],['anime','Anime cel','Clean line art, flat cel shading, bright skies'],['doc','Documentary','Handheld, natural light, observational framing'],['noir','Neo noir','Hard shadows, wet streets, teal and sodium light'],['clay','Claymation','Handmade clay figures, visible fingerprints, stop-motion'],['ugc','UGC selfie','Phone-shot, front camera, casual talking head'],['product','Studio product','Seamless sweep, softboxes, macro details'],['vhs','90s VHS','Tracking lines, saturated reds, camcorder zoom']],
     mine:[['ms_brand','Kite brand look','Coral accents, lots of negative space, clean sans titles'],['ms_food','Moody food','Dark wood, low key light, slow pushes']]};
-    LS.set('jemsu.demo.server', d);
+    LS.set('jemsu.demo.server.v2', d);
   }
   return d;
 })();
@@ -532,7 +534,7 @@ const demoView = j => {
 };
 async function demoApi(path, o) {
   await sleep(250 + Math.random() * 350);
-  const m = (o.method || 'GET').toUpperCase(), sv = () => LS.set('jemsu.demo.server', DS);
+  const m = (o.method || 'GET').toUpperCase(), sv = () => LS.set('jemsu.demo.server.v2', DS);
   if (path === '/credits') return DS.credits;
   if (path === '/styles' || path === '/my-styles') return (path === '/styles' ? DS.styles : DS.mine).map(([id, name, description]) => ({id, name, description}));
   let mm = path.match(/^\/(styles|my-styles)\/(.+)$/);
@@ -563,7 +565,7 @@ async function api(path, o = {}) {
   let res;
   try { res = await fetch(base.replace(/\/+$/, '') + path, {method:o.method || 'GET', headers:h, body:o.body ? JSON.stringify(o.body) : undefined}); }
   catch {
-    netErr = "Can't reach JEMSU: the API is blocking browser requests from this page (CORS), or you're offline. Settings explains the one-time proxy fix.";
+    netErr = blockMsg();
     renderBanner();
     throw apiErr('network', netErr);
   }
@@ -633,7 +635,7 @@ function go(v) {
 function renderBanner() {
   let h = '';
   if (keyBad) h = `<div class="banner err"><p><b>Your API key was rejected.</b> JEMSU answered invalid_api_key (401). Paste a fresh key in Settings.</p><button class="btn sm" data-go="connect">Open Settings</button></div>`;
-  else if (netErr) h = `<div class="banner warn"><p><b>Can't reach JEMSU.</b> The API is blocking browser requests from this page (CORS), or you're offline. Rendering jobs keep retrying.</p><button class="btn sm" data-go="connect">How to fix</button></div>`;
+  else if (netErr) h = `<div class="banner warn"><p><b>Can't reach JEMSU.</b> ${esc(netErr)}</p><button class="btn sm" data-go="connect">How to fix</button></div>`;
   else if (demo()) h = `<div class="banner"><p>You're exploring with sample data, nothing is sent anywhere. Add your JEMSU API key in Settings to make real videos. Tip: put the word "fail" in an idea to see a failed job.</p><button class="btn sm" data-go="connect">Add API key</button></div>`;
   $('#banner').innerHTML = h;
 }
@@ -642,7 +644,7 @@ function renderBanner() {
 async function loadCredits() {
   const b = $('#crR'); b.classList.add('spin');
   try { const c = await api('/credits'); $('#crN').textContent = Number(c.creditsAvailable ?? 0).toLocaleString(); $('.cred').title = `${Number(c.creditsAvailable ?? 0).toLocaleString()} available, ${Number(c.creditsUsed ?? 0).toLocaleString()} used`; }
-  catch (e) { $('#crN').textContent = '–'; $('.cred').title = e.message; }
+  catch (e) { $('#crN').textContent = e.code === 'invalid_api_key' ? 'Key rejected' : e.code === 'network' ? 'Unavailable' : 'Error'; $('.cred').title = e.message; }
   finally { b.classList.remove('spin'); }
 }
 
@@ -659,7 +661,7 @@ function buildPayload() {
     if (F.audio_source === 'voice_clone') put('voice_clone_sample_url', F.voice_clone_sample_url);
     if (F.audio_source === 'voice_design') put('voice_design_description', F.voice_design_description);
   } else if (F.audio_source === 'none') put('audio_source', 'none');
-  put('music', F.music); if (F.music !== false) put('music_notes', F.music_notes);
+  p.music = false; // video only: never generate a music track
   put('captions', F.captions);
   if (F.captions !== false) { put('caption_position', F.caption_position); put('caption_color', F.caption_color && F.caption_color.replace(/^#/, '').toUpperCase()); put('caption_language', F.caption_language); }
   put('reference_images', F.reference_images); put('notes', F.notes);
@@ -717,7 +719,6 @@ function derive() {
   $$('#voiceBox .vx').forEach(x => x.hidden = noVoice);
   $('#cloneF').hidden = noVoice || F.audio_source !== 'voice_clone';
   $('#designF').hidden = noVoice || F.audio_source !== 'voice_design';
-  $('#musicF').hidden = F.music === false;
   $('#capBox').hidden = F.captions === false;
   const n = words(F.voice_script), lim = 2 * len, wc = $('#wc');
   wc.textContent = n ? `${n} word${n === 1 ? '' : 's'}. About ${lim} fit in ${len}s${n > lim ? `, so this is ${n - lim} too many and may be cut or rushed.` : '.'}` : `Up to about ${lim} words fit in ${len}s.`;
@@ -733,7 +734,7 @@ function derive() {
   $('#notesCnt').textContent = `(${(F.notes || '').length} / 4000)`;
   const yn = v => v === true ? 'Yes' : v === false ? 'No' : 'Auto';
   const sty = F.preset_style || F.my_style ? (F._styleName || F.preset_style || F.my_style) : 'None';
-  const rows = [['Model', modelName(f.video_model)], ['Images', f.image_model], ['Length', `${len}s`], ['Format', `${f.aspectratio}, ${f.resolution}`], ['Source', f.mode === 'url' ? 'URL' : 'Idea'], ['Speech', F.speech === false ? 'No' : (F.audio_source ? F.audio_source.replace('_', ' ') : yn(F.speech))], ['Music', yn(F.music)], ['Captions', yn(F.captions)], ['Style', sty]];
+  const rows = [['Model', modelName(f.video_model)], ['Length', `${len}s`], ['Format', `${f.aspectratio}, ${f.resolution}`], ['Source', f.mode === 'url' ? 'URL' : 'Idea'], ['Speech', F.speech === false ? 'No' : (F.audio_source ? F.audio_source.replace('_', ' ') : yn(F.speech))], ['Music', 'Off'], ['Captions', yn(F.captions)], ['Style', sty]];
   $('#sumL').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('');
   $('#gobarT').textContent = `${modelName(f.video_model)}, ${len}s, ${f.aspectratio}, ${f.resolution}`;
   $('#plPre').textContent = JSON.stringify(p, null, 2);
@@ -741,7 +742,6 @@ function derive() {
 }
 function renderModels() {
   $('#models').innerHTML = MODELS.map(m => `<button class="mc" type="button" role="radio" data-model="${m.id}"><span class="sw" style="background:${m.sw}"></span>${m.def ? '<span class="tag">Default</span>' : ''}<b>${m.name}</b><small>up to ${maxFor(m.id)}s</small></button>`).join('');
-  $('#f-img').innerHTML = IMG.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   $('#lm').innerHTML = '<option value="">All models</option>' + MODELS.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
 }
 
